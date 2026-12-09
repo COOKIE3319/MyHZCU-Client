@@ -2,6 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:my_hzcu/src/app.dart';
+import 'package:my_hzcu/src/destinations.dart';
+import 'package:my_hzcu/src/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _TestPreferences extends Fake implements SharedPreferencesWithCache {
+  final _values = <String, String>{};
+
+  @override
+  String? getString(String key) => _values[key];
+
+  @override
+  Future<void> setString(String key, String value) async {
+    _values[key] = value;
+  }
+}
 
 void main() {
   void setTestWindow(WidgetTester tester, Size size) {
@@ -11,29 +26,37 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
   }
 
-  Future<void> launchApp(WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MyHzcuApp()));
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> selectAppearance(WidgetTester tester, String label) async {
-    await tester.tap(find.byTooltip('外观'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.ancestor(
-        of: find.text(label),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is InkWell && widget.onTap != null,
-        ),
+  Future<void> launchApp(
+    WidgetTester tester, {
+    SharedPreferencesWithCache? preferences,
+  }) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appearancePreferencesProvider.overrideWithValue(preferences),
+        ],
+        child: const MyHzcuApp(),
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  Finder tab(String label) {
+    return find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text(label),
+    );
   }
 
   testWidgets('手机可以切换五个一级页面', (tester) async {
     setTestWindow(tester, const Size(390, 844));
     await launchApp(tester);
     expect(find.text('城院校园服务'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
+      'MyHZCU',
+    );
 
     for (final (label, content) in [
       ('服务', '学习与教务'),
@@ -42,12 +65,7 @@ void main() {
       ('我的', '外部系统授权'),
       ('首页', '城院校园服务'),
     ]) {
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text(label),
-        ),
-      );
+      await tester.tap(tab(label));
       await tester.pumpAndSettle();
       expect(find.text(content), findsOneWidget);
     }
@@ -82,24 +100,91 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('外观菜单可切换深色并恢复跟随系统', (tester) async {
-    setTestWindow(tester, const Size(1280, 800));
-    await launchApp(tester);
+  testWidgets('从我的进入两级设置并保存深浅模式与主题色', (tester) async {
+    setTestWindow(tester, const Size(390, 844));
+    final preferences = _TestPreferences();
+    await launchApp(tester, preferences: preferences);
+
+    await tester.tap(tab('我的'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.text('页面与显示'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('深色'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('蓝色'));
+    await tester.pumpAndSettle();
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
     expect(
-      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-      ThemeMode.system,
+      app.darkTheme?.colorScheme.primary,
+      buildTheme(Brightness.dark, AppThemeColor.blue).colorScheme.primary,
     );
 
-    await selectAppearance(tester, '深色');
-    expect(
-      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-      ThemeMode.dark,
-    );
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('设置'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('MyHZCU 账号'), findsOneWidget);
 
-    await selectAppearance(tester, '跟随系统');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await launchApp(tester, preferences: preferences);
+    final reopenedApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(reopenedApp.themeMode, ThemeMode.dark);
     expect(
-      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-      ThemeMode.system,
+      reopenedApp.darkTheme?.colorScheme.primary,
+      app.darkTheme?.colorScheme.primary,
     );
   });
+
+  testWidgets(
+    '标签页根据顺序双向滑动且新旧页面同时淡入淡出',
+    (tester) async {
+      setTestWindow(tester, const Size(390, 844));
+      await launchApp(tester);
+
+      Finder layer(AppDestination destination) =>
+          find.byKey(ValueKey(destination));
+
+      void checkMovement(AppDestination destination, Matcher direction) {
+        final slide = tester.widget<SlideTransition>(layer(destination));
+        final fade = tester.widget<FadeTransition>(
+          find
+              .descendant(
+                of: layer(destination),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        );
+        expect(slide.position.value.dx, direction);
+        expect(fade.opacity.value, inExclusiveRange(0.0, 1.0));
+      }
+
+      await tester.tap(tab('消息'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 130));
+      checkMovement(AppDestination.home, lessThan(0));
+      checkMovement(AppDestination.messages, greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(layer(AppDestination.home), findsNothing);
+
+      await tester.tap(tab('首页'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 130));
+      checkMovement(AppDestination.messages, greaterThan(0));
+      checkMovement(AppDestination.home, lessThan(0));
+      await tester.pumpAndSettle();
+      expect(layer(AppDestination.messages), findsNothing);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }),
+  );
 }
