@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'destinations.dart';
+import 'settings.dart';
 import 'theme.dart';
 
 const double contentMaxWidth = 960;
@@ -167,26 +168,40 @@ class _ProfileContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Card.outlined(
-      child: Column(
-        children: [
-          ListTile(
-            leading: Icon(Icons.person_outline),
-            title: Text('我的城院账号'),
-            subtitle: Text('待开放注册与登录'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Card.outlined(
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(Icons.person_outline),
+                title: Text('MyHZCU 账号'),
+                subtitle: Text('待开放注册与登录'),
+              ),
+              ListTile(
+                leading: Icon(Icons.badge_outlined),
+                title: Text('校园身份'),
+                subtitle: Text('待开放身份绑定'),
+              ),
+              ListTile(
+                leading: Icon(Icons.link_outlined),
+                title: Text('外部系统授权'),
+                subtitle: Text('待开放授权管理'),
+              ),
+            ],
           ),
-          ListTile(
-            leading: Icon(Icons.badge_outlined),
-            title: Text('校园身份'),
-            subtitle: Text('待开放身份绑定'),
+        ),
+        const SizedBox(height: spaceMedium),
+        Card.outlined(
+          child: ListTile(
+            leading: const Icon(Icons.settings_outlined),
+            title: const Text('设置'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.goNamed(settingsRoute),
           ),
-          ListTile(
-            leading: Icon(Icons.link_outlined),
-            title: Text('外部系统授权'),
-            subtitle: Text('待开放授权管理'),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

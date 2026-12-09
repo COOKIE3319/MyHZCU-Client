@@ -1,4 +1,4 @@
-# 我的城院客户端开发者文档
+# MyHZCU客户端开发者文档
 
 ## 本地开发
 
@@ -42,7 +42,7 @@ flutter test
 ```sh
 git switch main
 git pull --ff-only
-git tag -a v0.2.0-rc.1 -m 'My HZCU 0.2.0 release candidate 1'
+git tag -a v0.2.0-rc.1 -m 'MyHZCU 0.2.0 release candidate 1'
 git push origin v0.2.0-rc.1
 ```
 
@@ -54,7 +54,7 @@ git push origin v0.2.0-rc.1
 
 ```sh
 git fetch origin --tags
-git tag -a v0.2.0 'v0.2.0-rc.1^{commit}' -m 'My HZCU 0.2.0'
+git tag -a v0.2.0 'v0.2.0-rc.1^{commit}' -m 'MyHZCU 0.2.0'
 git push origin v0.2.0
 ```
 

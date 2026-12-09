@@ -99,4 +99,4 @@ jobs:
           flags=(--prerelease --latest=false)
           if [[ "$DISTRIBUTION" == true ]]; then flags=(--latest); fi
           gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes --title "My HZCU $RELEASE_TAG" "${flags[@]}"
+            --verify-tag --generate-notes --title "MyHZCU $RELEASE_TAG" "${flags[@]}"

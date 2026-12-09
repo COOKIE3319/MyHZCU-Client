@@ -9,15 +9,16 @@ class MyHzcuApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appearance = ref.watch(appearanceProvider);
     return MaterialApp.router(
-      title: '我的城院',
+      title: 'MyHZCU',
       debugShowCheckedModeBanner: false,
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      themeMode: ref.watch(themeModeProvider),
+      theme: buildTheme(Brightness.light, appearance.color),
+      darkTheme: buildTheme(Brightness.dark, appearance.color),
+      themeMode: appearance.mode,
       routerConfig: ref.watch(routerProvider),
     );
   }
