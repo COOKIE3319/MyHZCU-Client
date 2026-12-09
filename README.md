@@ -31,3 +31,5 @@ flutter build web
 | `myhzcu-ios-unsigned` | 未签名的 Release IPA，装到真机前需要匹配的 Apple 签名和描述文件。 |
 
 Web 任务同时运行 Dart 格式检查、静态分析和 Widget 测试。三端使用固定的 Flutter 3.50.1 和项目锁定的 Dart 依赖。
+
+日常分支、候选版、正式版及签名操作见[开发者文档](docs/DEVELOPMENT.md)。
