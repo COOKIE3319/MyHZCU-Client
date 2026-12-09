@@ -66,7 +66,9 @@ jobs:
       - name: Prepare Android SDK
         if: matrix.target == 'Android'
         shell: bash
-        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
 
       - name: Install locked dependencies
         run: flutter pub get --enforce-lockfile
@@ -82,7 +84,9 @@ jobs:
 
       - name: Build Android APK
         if: matrix.target == 'Android'
-        run: flutter build apk --release --no-pub
+        run: |
+          unset ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_ROOT
+          flutter build apk --release --no-pub
 
       - name: Build unsigned iOS IPA
         if: matrix.target == 'iOS'
