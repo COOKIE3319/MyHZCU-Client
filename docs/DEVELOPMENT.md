@@ -18,10 +18,10 @@ flutter run -d chrome
 
 1. 从最新的 `main` 创建功能或修复分支，例如 `feat/timetable`。
 2. 提交前运行格式检查、静态分析和测试。
-3. 推送分支并向 `main` 提 PR，确认 `Build client` 的 Web、Android 和 iOS 全部通过，再合并。
+3. 推送分支并向 `main` 提 PR，确认 `Build client` 的 Web 检查通过后合并。Android 和 iOS 的构建结果仍可在同一次 Actions 运行中查看。
 4. 合并后的构建结果可在对应 Actions 运行的 **Artifacts** 区域下载。版本号在准备发版时统一更新。
 
-`main` 已启用分支保护。GitHub 要求通过 PR 合并并通过三端检查，单人维护时可以自己合并。
+`main` 已启用分支保护。GitHub 要求通过 PR 合并并通过 Web 检查，单人维护时可以自己合并。
 
 ```sh
 git switch main
