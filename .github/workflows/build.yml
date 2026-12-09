@@ -1,0 +1,107 @@
+name: Build client
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  FLUTTER_REVISION: ae9b586f34a8443573f82ef57c3bf914a908cbf7
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Web
+            runner: ubuntu-24.04
+            artifact: myhzcu-web
+            path: build/web/
+          - target: Android
+            runner: ubuntu-24.04
+            artifact: myhzcu-android
+            path: build/app/outputs/flutter-apk/app-release.apk
+          - target: iOS
+            runner: macos-26
+            artifact: myhzcu-ios-unsigned
+            path: build/ios/ipa/myhzcu-ios-unsigned.ipa
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter
+        shell: bash
+        run: |
+          sdk="$RUNNER_TEMP/flutter"
+          git clone --depth 1 --single-branch --branch "$FLUTTER_VERSION" \
+            https://github.com/flutter/flutter.git "$sdk"
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$FLUTTER_REVISION"
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Java
+        if: matrix.target == 'Android'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Prepare Android SDK
+        if: matrix.target == 'Android'
+        shell: bash
+        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+
+      - name: Install locked dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Check and build Web
+        if: matrix.target == 'Web'
+        run: |
+          dart --suppress-analytics format --output=none --set-exit-if-changed lib test
+          flutter analyze --no-pub
+          flutter test --no-pub
+          flutter build web --release --no-pub
+          test -s build/web/index.html
+
+      - name: Build Android APK
+        if: matrix.target == 'Android'
+        run: flutter build apk --release --no-pub
+
+      - name: Build unsigned iOS IPA
+        if: matrix.target == 'iOS'
+        run: |
+          xcodebuild -version
+          flutter build ipa --release --no-codesign --no-pub
+          staging="$(mktemp -d)"
+          mkdir -p "$staging/Payload" build/ios/ipa
+          ditto build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app \
+            "$staging/Payload/Runner.app"
+          ipa=build/ios/ipa/myhzcu-ios-unsigned.ipa
+          ditto -c -k --norsrc --noextattr --keepParent "$staging/Payload" "$ipa"
+          unzip -tq "$ipa"
+          unzip -p "$ipa" Payload/Runner.app/Info.plist > /dev/null
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+          retention-days: 14
