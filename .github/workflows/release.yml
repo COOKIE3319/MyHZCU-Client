@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       candidate_tag:
-        description: 'Candidate tag to check without publishing, e.g. v0.1.0-rc.1'
+        description: 'Candidate tag matching pubspec.yaml (vX.Y.Z-rc.N)'
         required: true
         type: string
 
