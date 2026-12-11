@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'debug/debug_overlay.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -20,6 +21,9 @@ class MyHzcuApp extends ConsumerWidget {
       darkTheme: buildTheme(Brightness.dark, appearance.color),
       themeMode: appearance.mode,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) {
+        return DebugOverlayHost(child: child ?? const SizedBox.shrink());
+      },
     );
   }
 }

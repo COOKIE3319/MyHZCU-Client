@@ -2,16 +2,71 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'debug/app_info.dart';
+import 'debug/debug_store.dart';
 import 'theme.dart';
 
 const settingsRoute = 'settings';
 const displaySettingsRoute = 'display-settings';
+const termsSettingsRoute = 'terms-settings';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  int _versionTapCount = 0;
+  DateTime? _lastTapTime;
+
+  void _onVersionTap() {
+    final debug = ref.read(debugProvider);
+    if (debug.developerMode) {
+      ref.read(debugProvider.notifier).openPanel();
+      return;
+    }
+
+    final now = DateTime.now();
+    if (_lastTapTime == null ||
+        now.difference(_lastTapTime!) > const Duration(seconds: 2)) {
+      _versionTapCount = 1;
+    } else {
+      _versionTapCount++;
+    }
+    _lastTapTime = now;
+
+    final config = debug.config;
+    final remaining = config.unlockTapCount - _versionTapCount;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (remaining <= 0) {
+      _versionTapCount = 0;
+      ref.read(debugProvider.notifier).setDeveloperMode(true);
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('已开启开发者模式'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } else if (config.unlockHintStartTap > 0 &&
+        _versionTapCount >= config.unlockHintStartTap) {
+      messenger?.hideCurrentSnackBar();
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('再点击 $remaining 次开启开发者模式'),
+          duration: const Duration(milliseconds: 900),
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final debug = ref.watch(debugProvider);
+    final colors = Theme.of(context).colorScheme;
+
     return _SettingsScreen(
       title: '设置',
       sections: [
@@ -22,9 +77,84 @@ class SettingsPage extends StatelessWidget {
               title: const Text('页面与显示'),
               trailing: Icon(
                 Icons.chevron_right,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: colors.onSurfaceVariant,
               ),
               onTap: () => context.goNamed(displaySettingsRoute),
+            ),
+          ],
+        ),
+        _SettingsSection(
+          title: '关于',
+          rows: [
+            ListTile(
+              title: const Text('用户条款与隐私说明'),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: colors.onSurfaceVariant,
+              ),
+              onTap: () => context.goNamed(termsSettingsRoute),
+            ),
+            ListTile(
+              title: const Text('版本号'),
+              subtitle: const Text('构建日期 $appBuildDate'),
+              trailing: Text(
+                appVersionDisplay,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: colors.onSurfaceVariant),
+              ),
+              onTap: _onVersionTap,
+            ),
+            if (debug.developerMode)
+              SwitchListTile(
+                title: const Text('开发者模式'),
+                value: debug.developerMode,
+                onChanged: (value) {
+                  ref.read(debugProvider.notifier).setDeveloperMode(value);
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class TermsSettingsPage extends StatelessWidget {
+  const TermsSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      height: 1.6,
+    );
+
+    return _SettingsScreen(
+      title: '用户条款与隐私说明',
+      sections: [
+        _SettingsSection(
+          title: '校园身份与本地凭据',
+          rows: [
+            Padding(
+              padding: const EdgeInsets.all(spaceMedium),
+              child: Text(
+                '统一身份认证账号密码仅用于向浙大城市学院认证系统（ca.hzcu.edu.cn）提交登录与自动续签，不会上传至第三方服务器。\n\n'
+                '凭据与认证票据通过操作系统安全存储（Keychain / Android Keystore）加密保存在本机；退出登录时将一并清除。',
+                style: bodyStyle,
+              ),
+            ),
+          ],
+        ),
+        _SettingsSection(
+          title: '服务说明',
+          rows: [
+            Padding(
+              padding: const EdgeInsets.all(spaceMedium),
+              child: Text(
+                'MyHZCU 为面向浙大城市学院在校生的校园工具客户端。各校园服务的数据来源与可用性取决于对应校内系统的运行状态。',
+                style: bodyStyle,
+              ),
             ),
           ],
         ),
