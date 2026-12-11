@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'src/app.dart';
+import 'src/debug/debug_store.dart';
+import 'src/schedule/schedule_controller.dart';
+import 'src/services/service_catalog.dart';
 import 'src/theme.dart';
 
 Future<void> main() async {
@@ -11,7 +14,12 @@ Future<void> main() async {
   try {
     preferences = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(
-        allowList: appearancePreferenceKeys,
+        allowList: {
+          ...appearancePreferenceKeys,
+          ...debugPreferenceKeys,
+          ...schedulePreferenceKeys,
+          ...servicePreferenceKeys,
+        },
       ),
     );
   } catch (error, stack) {

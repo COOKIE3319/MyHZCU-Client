@@ -2,7 +2,12 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'auth/cas_login_page.dart';
 import 'destinations.dart';
+import 'schedule/schedule_models.dart';
+import 'schedule/schedule_page.dart';
+import 'services/service_catalog.dart';
+import 'services/services_page.dart';
 import 'settings.dart';
 import 'shell.dart';
 
@@ -18,7 +23,40 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: AppShell(destination: destination),
           ),
           routes: [
-            if (destination == AppDestination.profile)
+            if (destination == AppDestination.services) ...[
+              GoRoute(
+                path: 'schedule',
+                name: scheduleRoute,
+                builder: (context, state) => const SchedulePage(),
+              ),
+              GoRoute(
+                path: 'guide',
+                name: guideRoute,
+                builder: (context, state) => const GuidePage(),
+              ),
+              GoRoute(
+                path: 'leave',
+                name: leaveRoute,
+                builder: (context, state) => CourseLeavePage(
+                  draft: state.extra is QuickLeaveDraft
+                      ? state.extra as QuickLeaveDraft
+                      : null,
+                ),
+              ),
+              GoRoute(
+                path: 'item/:id',
+                name: servicePlaceholderRoute,
+                builder: (context, state) => ServicePlaceholderPage(
+                  serviceId: state.pathParameters['id'] ?? '',
+                ),
+              ),
+            ],
+            if (destination == AppDestination.profile) ...[
+              GoRoute(
+                path: 'campus-identity',
+                name: campusIdentityRoute,
+                builder: (context, state) => const CampusIdentityPage(),
+              ),
               GoRoute(
                 path: 'settings',
                 name: settingsRoute,
@@ -29,8 +67,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     name: displaySettingsRoute,
                     builder: (context, state) => const DisplaySettingsPage(),
                   ),
+                  GoRoute(
+                    path: 'terms',
+                    name: termsSettingsRoute,
+                    builder: (context, state) => const TermsSettingsPage(),
+                  ),
                 ],
               ),
+            ],
           ],
         ),
     ],

@@ -7,13 +7,21 @@ import 'package:my_hzcu/src/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _TestPreferences extends Fake implements SharedPreferencesWithCache {
-  final _values = <String, String>{};
+  final _values = <String, Object>{};
 
   @override
-  String? getString(String key) => _values[key];
+  String? getString(String key) => _values[key] as String?;
 
   @override
   Future<void> setString(String key, String value) async {
+    _values[key] = value;
+  }
+
+  @override
+  bool? getBool(String key) => _values[key] as bool?;
+
+  @override
+  Future<void> setBool(String key, bool value) async {
     _values[key] = value;
   }
 }
@@ -51,7 +59,7 @@ void main() {
   testWidgets('手机可以切换五个一级页面', (tester) async {
     setTestWindow(tester, const Size(390, 844));
     await launchApp(tester);
-    expect(find.text('城院校园服务'), findsOneWidget);
+    expect(find.text('常用服务'), findsOneWidget);
     expect(find.byType(AppBar), findsNothing);
     expect(
       tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
@@ -62,19 +70,26 @@ void main() {
       ('服务', '学习与教务'),
       ('社区', '校园树洞'),
       ('消息', '暂无消息'),
-      ('我的', '外部系统授权'),
-      ('首页', '城院校园服务'),
+      ('我的', '校园身份'),
+      ('首页', '常用服务'),
     ]) {
       await tester.tap(tab(label));
       await tester.pumpAndSettle();
       expect(find.text(content), findsOneWidget);
     }
+
+    await tester.tap(tab('我的'));
+    await tester.pumpAndSettle();
+    expect(find.text('外部系统授权'), findsNothing);
+    await tester.tap(find.text('MyHZCU 账号'));
+    await tester.pumpAndSettle();
+    expect(find.text('当前未开放注册'), findsOneWidget);
   });
 
   testWidgets('窗口经过导航断点时保留当前页面', (tester) async {
     setTestWindow(tester, const Size(599, 768));
     await launchApp(tester);
-    await tester.tap(find.text('浏览服务'));
+    await tester.tap(tab('服务'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,

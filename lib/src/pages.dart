@@ -1,7 +1,11 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'auth/cas_login_page.dart';
 import 'destinations.dart';
+import 'schedule/home_schedule_card.dart';
+import 'services/service_catalog.dart';
+import 'services/services_page.dart';
 import 'settings.dart';
 import 'theme.dart';
 
@@ -14,10 +18,14 @@ class DestinationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (destination == AppDestination.services) {
+      return const ServicesCatalogPageBody();
+    }
+
     final theme = Theme.of(context);
     final content = switch (destination) {
       AppDestination.home => const _HomeContent(),
-      AppDestination.services => const _ServicesContent(),
+      AppDestination.services => const SizedBox.shrink(),
       AppDestination.community => const _PagePanel(
         icon: Icons.forum_outlined,
         title: '校园树洞',
@@ -74,91 +82,25 @@ class _HomeContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card.filled(
-          color: colorScheme.primaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(spaceLarge),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '城院校园服务',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: colorScheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(height: spaceSmall),
-                Text(
-                  '查询教学、生活和活动服务，关注社区与校园消息。',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(height: spaceMedium),
-                FilledButton.tonalIcon(
-                  onPressed: () => context.go(AppDestination.services.path),
-                  icon: const Icon(Icons.widgets_outlined),
-                  label: const Text('浏览服务'),
-                ),
-              ],
-            ),
+        const HomeScheduleCard(),
+        const SizedBox(height: spaceMedium),
+        Card.outlined(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            leading: Icon(Icons.menu_book_outlined, color: colors.primary),
+            title: const Text('使用教程'),
+            trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+            onTap: () => context.pushNamed(guideRoute),
           ),
         ),
         const SizedBox(height: spaceMedium),
-        Card.outlined(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.forum_outlined),
-                title: const Text('校园树洞'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(AppDestination.community.path),
-              ),
-              ListTile(
-                leading: const Icon(Icons.notifications_outlined),
-                title: const Text('查看消息'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(AppDestination.messages.path),
-              ),
-            ],
-          ),
-        ),
+        const HomeQuickServicesSection(),
       ],
-    );
-  }
-}
-
-class _ServicesContent extends StatelessWidget {
-  const _ServicesContent();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Card.outlined(
-      child: Column(
-        children: [
-          ListTile(
-            leading: Icon(Icons.school_outlined),
-            title: Text('学习与教务'),
-            subtitle: Text('课程表、考试安排与教务通知 · 待接入'),
-          ),
-          ListTile(
-            leading: Icon(Icons.apartment_outlined),
-            title: Text('宿舍与生活'),
-            subtitle: Text('宿舍、一卡通与报修服务 · 待接入'),
-          ),
-          ListTile(
-            leading: Icon(Icons.event_outlined),
-            title: Text('校园活动'),
-            subtitle: Text('活动日历、报名与社团信息 · 待接入'),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -171,23 +113,30 @@ class _ProfileContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Card.outlined(
+        Card.outlined(
           child: Column(
             children: [
               ListTile(
-                leading: Icon(Icons.person_outline),
-                title: Text('MyHZCU 账号'),
-                subtitle: Text('待开放注册与登录'),
+                leading: const Icon(Icons.person_outline),
+                title: const Text('MyHZCU 账号'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  messenger?.hideCurrentSnackBar();
+                  messenger?.showSnackBar(
+                    const SnackBar(
+                      content: Text('当前未开放注册'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                },
               ),
+              const Divider(height: 1, indent: spaceMedium),
               ListTile(
-                leading: Icon(Icons.badge_outlined),
-                title: Text('校园身份'),
-                subtitle: Text('待开放身份绑定'),
-              ),
-              ListTile(
-                leading: Icon(Icons.link_outlined),
-                title: Text('外部系统授权'),
-                subtitle: Text('待开放授权管理'),
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('校园身份'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.goNamed(campusIdentityRoute),
               ),
             ],
           ),
