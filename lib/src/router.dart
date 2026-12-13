@@ -10,6 +10,8 @@ import 'services/service_catalog.dart';
 import 'services/services_page.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'yimatong/yimatong_card_info_page.dart';
+import 'yimatong/yimatong_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -42,6 +44,18 @@ final routerProvider = Provider<GoRouter>((ref) {
                       ? state.extra as QuickLeaveDraft
                       : null,
                 ),
+              ),
+              GoRoute(
+                path: 'yimatong',
+                name: yimatongRoute,
+                builder: (context, state) => const YimatongPage(),
+                routes: [
+                  GoRoute(
+                    path: 'info',
+                    name: yimatongInfoRoute,
+                    builder: (context, state) => const YimatongCardInfoPage(),
+                  ),
+                ],
               ),
               GoRoute(
                 path: 'item/:id',

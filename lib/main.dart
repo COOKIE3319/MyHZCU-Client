@@ -7,6 +7,7 @@ import 'src/debug/debug_store.dart';
 import 'src/schedule/schedule_controller.dart';
 import 'src/services/service_catalog.dart';
 import 'src/theme.dart';
+import 'src/yimatong/yimatong_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,7 @@ Future<void> main() async {
           ...debugPreferenceKeys,
           ...schedulePreferenceKeys,
           ...servicePreferenceKeys,
+          ...yimatongPreferenceKeys,
         },
       ),
     );

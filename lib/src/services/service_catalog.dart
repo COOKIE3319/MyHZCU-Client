@@ -8,6 +8,8 @@ import '../theme.dart';
 const scheduleRoute = 'service-schedule';
 const guideRoute = 'service-guide';
 const leaveRoute = 'service-leave';
+const yimatongRoute = 'service-yimatong';
+const yimatongInfoRoute = 'service-yimatong-info';
 const servicePlaceholderRoute = 'service-detail';
 
 const _homeServicesOrderKey = 'services.home_order';
@@ -99,6 +101,7 @@ const campusServiceCatalog = <CampusServiceEntry>[
     title: '一码通',
     icon: Icons.qr_code_2_outlined,
     categoryId: 'life',
+    routeName: yimatongRoute,
   ),
   CampusServiceEntry(
     id: 'map',

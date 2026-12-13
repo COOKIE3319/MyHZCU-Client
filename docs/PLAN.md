@@ -127,7 +127,10 @@
 
 以下服务的具体入口、数据源、授权方式与页面交互待核实后补充：
 
-- **一码通**：待补充
+- **一码通（已接入）**：
+  - 认证链路：通过 CAS TGT 免登 `http://iappdd.hzcu.edu.cn/` 提取 `ACCESS_TOKEN` → `POST /api/outh/gettemporarycode` 获取临时授权码 → `POST https://iapp.hzcu.edu.cn/api/outh/getusertokenbytemporarycode` 换取一码通令牌 → 携带 `token` 请求 `POST /api/app/easy/geteasyuserinfo`（姓名 `accName`、学号/工号 `perCode`、学院/班级 `accDepName`、余额 `balance`、有效期 `disableDate`）和 `POST /api/app/easy/getcommonqrcode`（动态二维码 `qrCode`）。
+  - 展示页面：1:1 复刻原一码通样式（黑色顶栏、城院背景图、姓名/学号/单位信息、带中心校徽的 M 级容错二维码、点击全屏放大、一键旋转刷新与校园卡到期提醒）。
+  - 卡片信息与离线生成：内置纯 Dart 3DES-ECB + CRC-16/CCITT-FALSE 编解码器；每次进入页面联网自动获取最新码并缓存卡快照，断网时自动以当前时间戳离线生成有效二维码；点击右上角 `⋯` 进入「卡片信息」页查看解码后的账号、卡物理号、标准卡号、卡账户号、认证流水号、签发时间及 CRC 校验状态。
 - **城院地图**：待补充（首页默认快捷服务已包含）
 - **考试安排**：待补充
 - **成绩查询**：待补充
