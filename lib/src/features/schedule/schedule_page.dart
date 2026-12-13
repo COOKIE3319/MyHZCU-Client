@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../auth/cas_controller.dart';
-import '../theme.dart';
+import '../../app/theme.dart';
+import '../../core/auth/cas_controller.dart';
 import 'schedule_controller.dart';
 import 'schedule_drawers.dart';
 import 'schedule_layout.dart';

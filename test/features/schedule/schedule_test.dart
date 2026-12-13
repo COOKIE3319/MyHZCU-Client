@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:my_hzcu/src/app.dart';
-import 'package:my_hzcu/src/auth/cas_controller.dart';
-import 'package:my_hzcu/src/auth/cas_credential_store.dart';
-import 'package:my_hzcu/src/schedule/schedule_controller.dart';
-import 'package:my_hzcu/src/schedule/schedule_layout.dart';
-import 'package:my_hzcu/src/schedule/schedule_models.dart';
-import 'package:my_hzcu/src/schedule/timetable_portal_client.dart';
-import 'package:my_hzcu/src/theme.dart';
+import 'package:my_hzcu/src/app/app.dart';
+import 'package:my_hzcu/src/app/theme.dart';
+import 'package:my_hzcu/src/core/auth/cas_controller.dart';
+import 'package:my_hzcu/src/core/auth/cas_credential_store.dart';
+import 'package:my_hzcu/src/features/schedule/schedule_controller.dart';
+import 'package:my_hzcu/src/features/schedule/schedule_layout.dart';
+import 'package:my_hzcu/src/features/schedule/schedule_models.dart';
+import 'package:my_hzcu/src/features/schedule/timetable_portal_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MemPrefs extends Fake implements SharedPreferencesWithCache {

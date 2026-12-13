@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../auth/cas_models.dart';
-import '../auth/portal_client.dart';
+import '../../core/auth/cas_models.dart';
+import '../../core/auth/portal_client.dart';
 import 'schedule_models.dart';
 
 /// Result of syncing timetable metadata and courses for a week from my.hzcu.edu.cn.

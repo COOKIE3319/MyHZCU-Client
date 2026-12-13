@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme.dart';
 import '../auth/cas_http.dart';
 import '../auth/cas_models.dart';
-import '../theme.dart';
 
 const _developerModeKey = 'debug.developer_mode';
 const _debugConfigKey = 'debug.config';

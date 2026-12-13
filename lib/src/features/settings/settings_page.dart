@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'debug/app_info.dart';
-import 'debug/debug_store.dart';
-import 'theme.dart';
+import '../../app/theme.dart';
+import '../../core/debug/app_info.dart';
+import '../../core/debug/debug_store.dart';
 
 const settingsRoute = 'settings';
 const displaySettingsRoute = 'display-settings';

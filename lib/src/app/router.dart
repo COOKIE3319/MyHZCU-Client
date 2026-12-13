@@ -2,16 +2,16 @@ import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'auth/cas_login_page.dart';
+import '../core/auth/cas_login_page.dart';
+import '../features/schedule/schedule_models.dart';
+import '../features/schedule/schedule_page.dart';
+import '../features/services/service_catalog.dart';
+import '../features/services/services_page.dart';
+import '../features/settings/settings_page.dart';
+import '../features/yimatong/yimatong_card_info_page.dart';
+import '../features/yimatong/yimatong_page.dart';
 import 'destinations.dart';
-import 'schedule/schedule_models.dart';
-import 'schedule/schedule_page.dart';
-import 'services/service_catalog.dart';
-import 'services/services_page.dart';
-import 'settings.dart';
 import 'shell.dart';
-import 'yimatong/yimatong_card_info_page.dart';
-import 'yimatong/yimatong_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(

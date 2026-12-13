@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../auth/cas_client.dart';
-import '../auth/cas_models.dart';
+import '../../core/auth/cas_client.dart';
+import '../../core/auth/cas_models.dart';
 import 'yimatong_models.dart';
 
 /// Protocol client for HZCU 一码通 (`iappdd.hzcu.edu.cn` → `iapp.hzcu.edu.cn`).

@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:my_hzcu/src/app.dart';
-import 'package:my_hzcu/src/destinations.dart';
-import 'package:my_hzcu/src/theme.dart';
+import 'package:my_hzcu/src/app/app.dart';
+import 'package:my_hzcu/src/app/destinations.dart';
+import 'package:my_hzcu/src/app/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _TestPreferences extends Fake implements SharedPreferencesWithCache {

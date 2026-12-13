@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../auth/cas_controller.dart';
+import '../../app/theme.dart';
+import '../../core/auth/cas_controller.dart';
 import '../services/service_catalog.dart';
-import '../theme.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
 

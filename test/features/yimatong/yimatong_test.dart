@@ -1,16 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:my_hzcu/src/app.dart';
-import 'package:my_hzcu/src/auth/cas_client.dart';
-import 'package:my_hzcu/src/auth/cas_controller.dart';
-import 'package:my_hzcu/src/auth/cas_credential_store.dart';
-import 'package:my_hzcu/src/auth/cas_http.dart';
-import 'package:my_hzcu/src/auth/cas_models.dart';
-import 'package:my_hzcu/src/theme.dart';
-import 'package:my_hzcu/src/yimatong/yimatong_client.dart';
-import 'package:my_hzcu/src/yimatong/yimatong_codec.dart';
-import 'package:my_hzcu/src/yimatong/yimatong_models.dart';
+import 'package:my_hzcu/src/app/app.dart';
+import 'package:my_hzcu/src/app/theme.dart';
+import 'package:my_hzcu/src/core/auth/cas_client.dart';
+import 'package:my_hzcu/src/core/auth/cas_controller.dart';
+import 'package:my_hzcu/src/core/auth/cas_credential_store.dart';
+import 'package:my_hzcu/src/core/auth/cas_http.dart';
+import 'package:my_hzcu/src/core/auth/cas_models.dart';
+import 'package:my_hzcu/src/features/yimatong/yimatong_client.dart';
+import 'package:my_hzcu/src/features/yimatong/yimatong_codec.dart';
+import 'package:my_hzcu/src/features/yimatong/yimatong_models.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

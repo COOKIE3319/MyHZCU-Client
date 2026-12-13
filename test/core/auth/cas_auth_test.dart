@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:my_hzcu/src/app.dart';
-import 'package:my_hzcu/src/auth/aes_ecb.dart';
-import 'package:my_hzcu/src/auth/cas_client.dart';
-import 'package:my_hzcu/src/auth/cas_controller.dart';
-import 'package:my_hzcu/src/auth/cas_credential_store.dart';
-import 'package:my_hzcu/src/auth/cas_http.dart';
-import 'package:my_hzcu/src/auth/cas_models.dart';
+import 'package:my_hzcu/src/app/app.dart';
+import 'package:my_hzcu/src/core/auth/aes_ecb.dart';
+import 'package:my_hzcu/src/core/auth/cas_client.dart';
+import 'package:my_hzcu/src/core/auth/cas_controller.dart';
+import 'package:my_hzcu/src/core/auth/cas_credential_store.dart';
+import 'package:my_hzcu/src/core/auth/cas_http.dart';
+import 'package:my_hzcu/src/core/auth/cas_models.dart';
 
 typedef _RequestHandler = CasHttpResponse Function(CasHttpRequest request);
 

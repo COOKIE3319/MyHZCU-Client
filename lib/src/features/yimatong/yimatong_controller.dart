@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../auth/cas_controller.dart';
-import '../auth/cas_models.dart';
-import '../debug/debug_store.dart';
-import '../theme.dart';
+import '../../app/theme.dart';
+import '../../core/auth/cas_controller.dart';
+import '../../core/auth/cas_models.dart';
+import '../../core/debug/debug_store.dart';
 import 'yimatong_client.dart';
 import 'yimatong_codec.dart';
 import 'yimatong_models.dart';

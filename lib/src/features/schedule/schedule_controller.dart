@@ -4,11 +4,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../auth/cas_controller.dart';
-import '../auth/cas_models.dart';
-import '../auth/portal_client.dart';
-import '../debug/debug_store.dart';
-import '../theme.dart';
+import '../../app/theme.dart';
+import '../../core/auth/cas_controller.dart';
+import '../../core/auth/cas_models.dart';
+import '../../core/auth/portal_client.dart';
+import '../../core/debug/debug_store.dart';
 import 'schedule_models.dart';
 import 'schedule_widget_sync.dart';
 import 'timetable_portal_client.dart';

@@ -1,12 +1,12 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'auth/cas_login_page.dart';
+import '../core/auth/cas_login_page.dart';
+import '../features/schedule/home_schedule_card.dart';
+import '../features/services/service_catalog.dart';
+import '../features/services/services_page.dart';
+import '../features/settings/settings_page.dart';
 import 'destinations.dart';
-import 'schedule/home_schedule_card.dart';
-import 'services/service_catalog.dart';
-import 'services/services_page.dart';
-import 'settings.dart';
 import 'theme.dart';
 
 const double contentMaxWidth = 960;

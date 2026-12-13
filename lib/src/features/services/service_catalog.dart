@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme.dart';
+import '../../app/theme.dart';
 
 const scheduleRoute = 'service-schedule';
 const guideRoute = 'service-guide';

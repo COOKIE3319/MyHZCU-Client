@@ -157,7 +157,7 @@ class _YimatongPageState extends ConsumerState<YimatongPage>
                   fit: StackFit.expand,
                   children: [
                     Image.asset(
-                      'assets/images/yimatong_page_bg.png',
+                      'assets/images/yimatong/page_bg.png',
                       fit: isWide ? BoxFit.cover : BoxFit.fill,
                       alignment: Alignment.bottomCenter,
                     ),
@@ -290,7 +290,7 @@ class _YimatongBody extends StatelessWidget {
               height: cardHeight,
               decoration: const BoxDecoration(
                 image: DecorationImage(
-                  image: AssetImage('assets/images/yimatong_code_bg.png'),
+                  image: AssetImage('assets/images/yimatong/code_bg.png'),
                   fit: BoxFit.fill,
                 ),
               ),
@@ -376,7 +376,7 @@ class _YimatongBody extends StatelessWidget {
                             child: RotationTransition(
                               turns: spinController,
                               child: Image.asset(
-                                'assets/images/yimatong_refresh.png',
+                                'assets/images/yimatong/refresh.png',
                                 width: width * 0.032,
                                 height: width * 0.032,
                               ),
@@ -447,7 +447,7 @@ class _EmbeddedLogoQr extends StatelessWidget {
                 ),
               ),
               child: Image.asset(
-                'assets/images/yimatong_logo.png',
+                'assets/images/yimatong/logo.png',
                 fit: BoxFit.contain,
               ),
             ),

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme.dart';
+import '../../app/theme.dart';
 import 'cas_controller.dart';
 import 'cas_models.dart';
 
@@ -130,7 +130,7 @@ class _CampusIdentityPageState extends ConsumerState<CampusIdentityPage> {
                   child: Opacity(
                     opacity: 0.13,
                     child: Image.asset(
-                      'assets/images/hzcu_logo.png',
+                      'assets/images/brand/hzcu_logo.png',
                       fit: BoxFit.contain,
                       color: colors.onPrimaryContainer,
                       colorBlendMode: BlendMode.srcIn,
