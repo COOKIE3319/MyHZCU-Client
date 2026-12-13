@@ -27,16 +27,23 @@ migrate_working_dir/
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
 /build/
 /coverage/
 
-# Local iOS signing material
+# Local environment & signing material
+.env
+.env.*
+!.env.example
 *.p12
 *.p8
 *.mobileprovision
+*.keystore
+*.jks
+key.properties
 
 # Symbolication related
 app.*.symbols
