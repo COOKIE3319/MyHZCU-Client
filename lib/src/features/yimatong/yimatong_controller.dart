@@ -127,6 +127,46 @@ class YimatongController extends Notifier<YimatongState> {
     }
   }
 
+  bool _syncingBalance = false;
+
+  /// Silently fetches `geteasyuserinfo` to refresh the cached campus card
+  /// balance shown on the Home page without triggering error UI or minting a QR.
+  Future<void> refreshBalanceSilently() async {
+    if (_syncingBalance || state.isLoading || state.isRefreshing) {
+      return;
+    }
+    final auth = ref.read(casAuthProvider);
+    if (!auth.isBound) {
+      return;
+    }
+    _syncingBalance = true;
+    try {
+      final client = YimatongClient(ref.read(casClientProvider));
+      var token = state.token;
+      if (token == null || token.isEmpty) {
+        token = await _acquireQrToken(client);
+      }
+
+      YimatongUserInfo userInfo;
+      try {
+        userInfo = await client.fetchUserInfo(token);
+      } on CasSessionExpiredException {
+        token = await _acquireQrToken(client);
+        userInfo = await client.fetchUserInfo(token);
+      }
+
+      await _persistUserInfo(userInfo);
+      if (!ref.mounted) {
+        return;
+      }
+      state = state.copyWith(userInfo: userInfo, token: token);
+    } catch (_) {
+      // Keep showing cached balance quietly when offline or unavailable.
+    } finally {
+      _syncingBalance = false;
+    }
+  }
+
   /// Fetches the latest live user info and QR code on every page open.
   ///
   /// When the network is unavailable and an offline card seed is cached locally,

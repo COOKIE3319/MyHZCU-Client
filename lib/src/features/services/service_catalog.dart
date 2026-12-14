@@ -10,6 +10,9 @@ const guideRoute = 'service-guide';
 const leaveRoute = 'service-leave';
 const yimatongRoute = 'service-yimatong';
 const yimatongInfoRoute = 'service-yimatong-info';
+const userInfoRoute = 'service-user-info';
+const userInfoEditRoute = 'service-user-info-edit';
+const dormLockRoute = 'service-dorm-lock';
 const servicePlaceholderRoute = 'service-detail';
 
 const _homeServicesOrderKey = 'services.home_order';
@@ -104,6 +107,13 @@ const campusServiceCatalog = <CampusServiceEntry>[
     routeName: yimatongRoute,
   ),
   CampusServiceEntry(
+    id: 'user_info',
+    title: '我的信息',
+    icon: Icons.badge_outlined,
+    categoryId: 'life',
+    routeName: userInfoRoute,
+  ),
+  CampusServiceEntry(
     id: 'map',
     title: '城院地图',
     icon: Icons.map_outlined,
@@ -114,6 +124,7 @@ const campusServiceCatalog = <CampusServiceEntry>[
     title: '寝室门锁',
     icon: Icons.door_front_door_outlined,
     categoryId: 'life',
+    routeName: dormLockRoute,
   ),
   CampusServiceEntry(
     id: 'water',

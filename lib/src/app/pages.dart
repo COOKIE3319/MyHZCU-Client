@@ -2,10 +2,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/cas_login_page.dart';
+import '../features/dorm_lock/home_dorm_card.dart';
 import '../features/schedule/home_schedule_card.dart';
 import '../features/services/service_catalog.dart';
 import '../features/services/services_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/yimatong/home_balance_card.dart';
 import 'destinations.dart';
 import 'theme.dart';
 
@@ -82,20 +84,52 @@ class _HomeContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const HomeScheduleCard(),
         const SizedBox(height: spaceMedium),
+        const HomeYimatongBalanceCard(),
+        const SizedBox(height: spaceMedium),
+        const HomeDormCard(),
+        const SizedBox(height: spaceMedium),
         Card.outlined(
           clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            leading: Icon(Icons.menu_book_outlined, color: colors.primary),
-            title: const Text('使用教程'),
-            trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+          color: colors.surfaceContainerLow,
+          child: InkWell(
             onTap: () => context.pushNamed(guideRoute),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: spaceMedium,
+                vertical: 14,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.menu_book_outlined,
+                    size: 22,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '使用教程',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
         const SizedBox(height: spaceMedium),

@@ -10,8 +10,8 @@ flutter run -d chrome
 ```
 
 - `lib/src/app/` 包含应用外壳、响应式导航、`go_router` 路由、Material 3 主题与一级页分发。
-- `lib/src/core/` 包含跨模块基础能力（`auth/` 统一身份认证与门户会话、`debug/` 开发者模式与悬浮调试器）。
-- `lib/src/features/` 按业务模块隔离功能代码（`schedule/`、`services/`、`yimatong/`、`settings/`），新增校园服务统一放入本目录。
+- `lib/src/core/` 包含跨模块基础能力（`auth/` 统一身份认证与门户会话、`cjgl/` 场景管理免登与接口签名、`profile/` 加密共享学生档案、`debug/` 开发者模式与悬浮调试器）。
+- `lib/src/features/` 按业务模块隔离功能代码（`schedule/`、`services/`、`yimatong/`、`user_info/`、`dorm_lock/`、`settings/`），新增校园服务统一放入本目录。
 - `assets/images/` 按模块分目录存放资源（`brand/`、`yimatong/`），在 `pubspec.yaml` 中按目录声明。
 - `test/` 镜像 `lib/src/` 结构（`app/`、`core/`、`features/`），包含单元测试与 Widget 测试。
 - Android 构建使用 JDK 17、API 36、Build Tools 36.0.0 和 NDK 28.2.13676358。设置 `ANDROID_HOME` 后运行 `flutter build apk --release`。

@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/auth/cas_login_page.dart';
+import '../features/dorm_lock/dorm_lock_page.dart';
 import '../features/schedule/schedule_models.dart';
 import '../features/schedule/schedule_page.dart';
 import '../features/services/service_catalog.dart';
 import '../features/services/services_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/user_info/user_info_edit_page.dart';
+import '../features/user_info/user_info_page.dart';
 import '../features/yimatong/yimatong_card_info_page.dart';
 import '../features/yimatong/yimatong_page.dart';
 import 'destinations.dart';
@@ -56,6 +59,23 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const YimatongCardInfoPage(),
                   ),
                 ],
+              ),
+              GoRoute(
+                path: 'user-info',
+                name: userInfoRoute,
+                builder: (context, state) => const UserInfoPage(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    name: userInfoEditRoute,
+                    builder: (context, state) => const UserInfoEditPage(),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: 'dorm-lock',
+                name: dormLockRoute,
+                builder: (context, state) => const DormLockPage(),
               ),
               GoRoute(
                 path: 'item/:id',

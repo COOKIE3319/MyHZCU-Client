@@ -295,6 +295,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Home page shows live campus card balance synced silently & QR shortcut.
+      expect(find.textContaining('一卡通余额 38.50 元'), findsOneWidget);
+      expect(find.byTooltip('一码通'), findsOneWidget);
+
       // Switch to 「服务」 and open 「一码通」.
       await tester.tap(
         find.descendant(
