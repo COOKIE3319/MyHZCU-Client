@@ -1,24 +1,48 @@
-# MyHZCU客户端
+# MyHZCU 客户端
 
-Flutter 客户端，使用官方 `material_ui` 实现 Material 3，并采用 Riverpod 和 `go_router`。五个一级页面的占位内容由客户端本地提供。
+面向浙大城市学院在校生的 Flutter 跨平台客户端，使用官方 `material_ui` 实现 Material 3，状态管理与路由分别采用 Riverpod 和 `go_router`。
 
-在本目录使用 Flutter 3.47 或更新的稳定版 SDK 运行以下命令。项目依赖要求 Dart 3.13 或更新的 3.x 版本。
+## 当前功能
+
+- **多端自适应导航与主题**：首页、服务、社区、消息、我的五项导航（`< 600` 底部栏、`600–839` 导航轨道、`>= 840` 固定侧栏），支持深浅模式与主题色持久化。
+- **统一身份认证（CAS）**：支持系统加密凭据存储、8 小时 TGT 静默续期与城院门户票据直通。
+- **日程表与桌面小组件**：接入城院门户课表接口，支持真实时间轴与冲突分栏排版、自建日程、详情/编辑抽屉、首页横向日程卡片及 Android 桌面小组件。
+- **一码通**：接入 `iappdd` → `iapp` 实时码接口，内置纯 Dart 3DES-ECB + CRC-16/CCITT-FALSE 编解码器，支持联网自动刷新、断网离线出码与卡片信息解码页。
+- **我的信息**：通过 CAS 免登场景管理（`cjgl` / `cjh52`），展示基础信息与折叠画像分组、支持时段内编辑提交，并将基础学生档案加密持久化供其他服务复用。
+- **寝室门锁**：使用共享学生档案手机号拉取并加密缓存宿舍门锁钥匙，首次开锁按需申请蓝牙权限，通过原生 BLE 通道完成离线一键开锁与自动关锁。
+- **内置开发者模式**：在「我的 → 设置 → 版本号」连续点击开启悬浮调试器，可查看日志、会话状态与可调配置。
+
+## 目录结构
+
+```text
+├── assets/images/          # 静态图片资源（按模块分目录：brand / yimatong）
+├── docs/                   # 规划文档（PLAN.md）、开发指南（DEVELOPMENT.md）与参考图
+├── lib/
+│   ├── main.dart           # 应用入口与本地偏好初始化
+│   └── src/
+│       ├── app/            # 外壳、响应式导航、路由、主题与一级页分发
+│       ├── core/           # 跨模块基础能力（auth、cjgl、profile、debug）
+│       └── features/       # 独立业务模块（schedule、services、yimatong、user_info、dorm_lock、settings）
+└── test/                   # 与 lib/src/ 镜像对应的单元测试与 Widget 测试
+```
+
+## 快速开始
+
+在本目录使用 Flutter 3.47 或更新的稳定版 SDK 运行（依赖要求 Dart 3.13+）：
 
 ```sh
-flutter pub get
+flutter pub get --enforce-lockfile
 flutter run -d chrome
 ```
+
+提交前检查：
 
 ```sh
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
-flutter build web
+flutter build web --release
 ```
-
-在不足 600 个逻辑像素的窗口使用底部导航，600 到 839 使用导航轨道，840 及以上使用固定侧栏。在「我的 → 设置 → 页面与显示」可以切换深浅模式和主题色，偏好会保存在设备上。
-
-平台项目生成时采用 `app.myhzcu` 作为应用标识前缀，应用图标使用 Flutter 模板资产。
 
 ## GitHub Actions
 

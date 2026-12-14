@@ -5,6 +5,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var dormLockBleBridge: DormLockBleBridge? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
@@ -19,5 +21,25 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+
+        val bleBridge = DormLockBleBridge(this)
+        bleBridge.register(flutterEngine.dartExecutor.binaryMessenger)
+        dormLockBleBridge = bleBridge
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (dormLockBleBridge?.onRequestPermissionsResult(requestCode, grantResults) == true) {
+            return
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    override fun onDestroy() {
+        dormLockBleBridge?.cleanup()
+        super.onDestroy()
     }
 }
