@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'aes_ecb.dart';
 import 'cas_http.dart';
 import 'cas_models.dart';
@@ -45,12 +47,14 @@ class CasClient {
   bool get isSupported => _transport.isSupported;
 
   /// Sends a raw HTTP request through the underlying transport (useful for
-  /// portal token APIs such as `my.hzcu.edu.cn/ydmh/api/*`).
+  /// portal token APIs such as `my.hzcu.edu.cn/ydmh/api/*` and multipart uploads).
   Future<CasHttpResponse> sendRaw({
     required String method,
     required Uri uri,
     Map<String, String> headers = const {},
     String? body,
+    Uint8List? bodyBytes,
+    Duration? timeoutOverride,
   }) {
     return _transport.send(
       CasHttpRequest(
@@ -58,7 +62,8 @@ class CasClient {
         uri: uri,
         headers: {...defaultHeaders, ...headers},
         body: body,
-        timeout: timeout,
+        bodyBytes: bodyBytes,
+        timeout: timeoutOverride ?? timeout,
       ),
     );
   }

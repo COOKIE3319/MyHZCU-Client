@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'cas_http_stub.dart' if (dart.library.io) 'cas_http_io.dart' as impl;
 
 /// Platform-independent HTTP request descriptor for CAS and campus services.
@@ -7,6 +9,7 @@ class CasHttpRequest {
     required this.uri,
     this.headers = const {},
     this.body,
+    this.bodyBytes,
     this.timeout = const Duration(seconds: 15),
   });
 
@@ -14,6 +17,7 @@ class CasHttpRequest {
   final Uri uri;
   final Map<String, String> headers;
   final String? body;
+  final Uint8List? bodyBytes;
   final Duration timeout;
 }
 

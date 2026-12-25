@@ -27,7 +27,11 @@ class _IoCasHttpTransport implements CasHttpTransport {
         httpRequest.headers.set(key, value);
       });
 
-      if (request.body != null) {
+      if (request.bodyBytes != null) {
+        final bytes = request.bodyBytes!;
+        httpRequest.contentLength = bytes.length;
+        httpRequest.add(bytes);
+      } else if (request.body != null) {
         final bytes = utf8.encode(request.body!);
         httpRequest.contentLength = bytes.length;
         httpRequest.add(bytes);

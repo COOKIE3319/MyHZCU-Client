@@ -17,8 +17,16 @@ class MyHzcuApp extends ConsumerWidget {
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildTheme(Brightness.light, appearance.color),
-      darkTheme: buildTheme(Brightness.dark, appearance.color),
+      theme: buildTheme(
+        Brightness.light,
+        appearance.color,
+        customColor: appearance.customColor,
+      ),
+      darkTheme: buildTheme(
+        Brightness.dark,
+        appearance.color,
+        customColor: appearance.customColor,
+      ),
       themeMode: appearance.mode,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) {

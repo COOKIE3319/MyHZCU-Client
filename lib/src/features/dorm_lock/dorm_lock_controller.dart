@@ -102,13 +102,23 @@ final dormLockProvider = NotifierProvider<DormLockController, DormLockState>(
   DormLockController.new,
 );
 
+class _UnlockCancelledException implements Exception {
+  const _UnlockCancelledException();
+}
+
 /// Coordinates encrypted key caching, automatic phone-based key pulling via
 /// [studentProfileProvider], on-demand BLE permissions, and the unlock/auto-close
 /// handshake.
 class DormLockController extends Notifier<DormLockState> {
   int _seq = 0;
+  int _operationId = 0;
   bool _restored = false;
   Timer? _resetTimer;
+  Completer<void>? _activeCancel;
+  Future<void>? _pendingCleanup;
+  bool _lockCurrentlyOpen = false;
+  Uint8List? _openToken;
+  DormLockKey? _openKey;
 
   @override
   DormLockState build() {
@@ -117,8 +127,19 @@ class DormLockController extends Notifier<DormLockState> {
         clearAll();
       }
     });
+    final ble = ref.read(dormLockBleProvider);
     ref.onDispose(() {
       _resetTimer?.cancel();
+      _operationId++;
+      final cancel = _activeCancel;
+      _activeCancel = null;
+      _lockCurrentlyOpen = false;
+      _openToken = null;
+      _openKey = null;
+      if (cancel != null && !cancel.isCompleted) {
+        cancel.complete();
+        unawaited(ble.disconnect());
+      }
     });
     _restoreCachedKeys();
     return const DormLockState();
@@ -150,13 +171,127 @@ class DormLockController extends Notifier<DormLockState> {
 
   Future<void> clearAll() async {
     _resetTimer?.cancel();
+    _abortActiveUnlock(reason: '退出登录');
     state = const DormLockState();
     await ref.read(dormLockKeyStoreProvider).clearAll();
   }
 
   void selectKey(String keyId) {
-    state = state.copyWith(activeKeyId: keyId);
+    final currentId = state.activeKey?.keyId;
+    if (keyId == currentId) {
+      return;
+    }
+    _resetTimer?.cancel();
+    if (state.isBusy || _activeCancel != null) {
+      _abortActiveUnlock(reason: '切换门锁');
+    }
+    state = state.copyWith(
+      activeKeyId: keyId,
+      phase: DormLockPhase.idle,
+      countdownSeconds: 0,
+      clearStatus: true,
+      clearError: true,
+    );
     ref.read(dormLockKeyStoreProvider).saveActiveKeyId(keyId);
+  }
+
+  void _abortActiveUnlock({required String reason}) {
+    final cancel = _activeCancel;
+    final wasOpen = _lockCurrentlyOpen;
+    final openToken = _openToken;
+    final openKey = _openKey;
+
+    _operationId++;
+    _activeCancel = null;
+    _lockCurrentlyOpen = false;
+    _openToken = null;
+    _openKey = null;
+
+    if (cancel != null && !cancel.isCompleted) {
+      cancel.complete();
+    }
+    if (cancel == null && !wasOpen) {
+      return;
+    }
+
+    _log('已中止旧门锁开锁（$reason）');
+    final ble = ref.read(dormLockBleProvider);
+    final previousCleanup = _pendingCleanup;
+    _pendingCleanup = _runAbortCleanup(
+      ble: ble,
+      previousCleanup: previousCleanup,
+      wasOpen: wasOpen,
+      openToken: openToken,
+      openKey: openKey,
+    );
+  }
+
+  Future<void> _runAbortCleanup({
+    required DormLockBleTransport ble,
+    required Future<void>? previousCleanup,
+    required bool wasOpen,
+    required Uint8List? openToken,
+    required DormLockKey? openKey,
+  }) async {
+    if (previousCleanup != null) {
+      try {
+        await previousCleanup;
+      } catch (_) {}
+    }
+    if (wasOpen && openToken != null && openKey != null) {
+      try {
+        final closeReq = DormLockProtocol.buildLockActionReq(
+          token: openToken,
+          key: openKey,
+          seq: _nextSeq(),
+          action: DormLockProtocol.actionClose,
+        );
+        for (var i = 0; i < closeReq.length; i += 20) {
+          final end = math.min(i + 20, closeReq.length);
+          await ble.writeChunk(Uint8List.sublistView(closeReq, i, end));
+        }
+      } catch (_) {
+        // Best-effort close before releasing GATT.
+      }
+    }
+    try {
+      await ble.disconnect();
+    } catch (_) {
+      // Best-effort BLE disconnect.
+    }
+  }
+
+  Future<T> _raceCancel<T>(Future<T> future, Completer<void> cancel) {
+    if (cancel.isCompleted) {
+      // Suppress unhandled errors from the abandoned future.
+      unawaited(future.then<void>((_) {}, onError: (Object _) {}));
+      return Future<T>.error(const _UnlockCancelledException());
+    }
+    final completer = Completer<T>();
+    cancel.future.then((_) {
+      if (!completer.isCompleted) {
+        completer.completeError(const _UnlockCancelledException());
+      }
+    });
+    future.then(
+      (value) {
+        if (!completer.isCompleted) {
+          completer.complete(value);
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!completer.isCompleted) {
+          completer.completeError(error, stack);
+        }
+      },
+    );
+    return completer.future;
+  }
+
+  void _checkActive(int opId, Completer<void> cancel) {
+    if (!ref.mounted || _operationId != opId || cancel.isCompleted) {
+      throw const _UnlockCancelledException();
+    }
   }
 
   void setHoldSeconds(int seconds) {
@@ -347,6 +482,13 @@ class DormLockController extends Notifier<DormLockState> {
       return;
     }
 
+    final opId = ++_operationId;
+    final cancel = Completer<void>();
+    _activeCancel = cancel;
+    _lockCurrentlyOpen = false;
+    _openToken = null;
+    _openKey = null;
+
     state = state.copyWith(
       phase: DormLockPhase.scanning,
       statusMessage: '正在搜索门锁...',
@@ -355,31 +497,33 @@ class DormLockController extends Notifier<DormLockState> {
 
     StreamSubscription<Uint8List>? notifySub;
     try {
-      // Request runtime Bluetooth permissions only on unlock attempt.
-      final granted = await ble.ensurePermissions();
-      if (!ref.mounted) {
-        return;
+      // Ensure any previously cancelled BLE scan/GATT session has finished
+      // releasing native resources before starting the new lock's scan.
+      final cleanup = _pendingCleanup;
+      if (cleanup != null) {
+        await _raceCancel(cleanup, cancel);
+        _checkActive(opId, cancel);
       }
+
+      // Request runtime Bluetooth permissions only on unlock attempt.
+      final granted = await _raceCancel(ble.ensurePermissions(), cancel);
+      _checkActive(opId, cancel);
       if (!granted) {
         throw const DormLockBleException('需要蓝牙权限才能开锁');
       }
 
       final targetName = DormLockProtocol.normalizeDeviceName(key.bluetoothId);
       _log('扫描目标: $targetName');
-      final device = await ble.scanForLock(targetName);
-      if (!ref.mounted) {
-        return;
-      }
+      final device = await _raceCancel(ble.scanForLock(targetName), cancel);
+      _checkActive(opId, cancel);
       _log('已发现: ${device.name} [${device.address}]');
 
       state = state.copyWith(
         phase: DormLockPhase.connecting,
         statusMessage: '正在连接...',
       );
-      await ble.connect(device.address);
-      if (!ref.mounted) {
-        return;
-      }
+      await _raceCancel(ble.connect(device.address), cancel);
+      _checkActive(opId, cancel);
       _log('GATT 已连接');
 
       final uuidCandidates = DormLockProtocol.uuidCandidatesForName(
@@ -387,17 +531,24 @@ class DormLockController extends Notifier<DormLockState> {
       );
       var subscribed = false;
       for (final candidate in uuidCandidates) {
+        _checkActive(opId, cancel);
         try {
-          await ble.discoverAndSubscribe(
-            serviceUuid: candidate.service,
-            writeUuid: candidate.write,
-            readUuid: candidate.read,
+          await _raceCancel(
+            ble.discoverAndSubscribe(
+              serviceUuid: candidate.service,
+              writeUuid: candidate.write,
+              readUuid: candidate.read,
+            ),
+            cancel,
           );
+          _checkActive(opId, cancel);
           _log(
             '已订阅服务 ${candidate.family} (${candidate.service.substring(0, 8)})',
           );
           subscribed = true;
           break;
+        } on _UnlockCancelledException {
+          rethrow;
         } catch (_) {
           // Try fallback PCB family UUID set.
         }
@@ -406,12 +557,13 @@ class DormLockController extends Notifier<DormLockState> {
         throw const DormLockBleException('未找到兼容的门锁蓝牙服务');
       }
 
-      await Future<void>.delayed(
-        stepDelayOverride ?? const Duration(milliseconds: 380),
+      await _raceCancel(
+        Future<void>.delayed(
+          stepDelayOverride ?? const Duration(milliseconds: 380),
+        ),
+        cancel,
       );
-      if (!ref.mounted) {
-        return;
-      }
+      _checkActive(opId, cancel);
 
       var rxBuf = Uint8List(0);
       final waiters = <int, List<Completer<Uint8List>>>{};
@@ -439,22 +591,34 @@ class DormLockController extends Notifier<DormLockState> {
       Future<Uint8List> waitCmd(int cmdId, Duration timeout) {
         final completer = Completer<Uint8List>();
         waiters.putIfAbsent(cmdId, () => []).add(completer);
-        return completer.future.timeout(
-          timeout,
-          onTimeout: () {
-            waiters[cmdId]?.remove(completer);
-            throw TimeoutException('cmd 0x${cmdId.toRadixString(16)} timeout');
-          },
+        return _raceCancel(
+          completer.future.timeout(
+            timeout,
+            onTimeout: () {
+              waiters[cmdId]?.remove(completer);
+              throw TimeoutException(
+                'cmd 0x${cmdId.toRadixString(16)} timeout',
+              );
+            },
+          ),
+          cancel,
         );
       }
 
       Future<void> writePacket(Uint8List packet) async {
         for (var i = 0; i < packet.length; i += 20) {
+          _checkActive(opId, cancel);
           final end = math.min(i + 20, packet.length);
-          await ble.writeChunk(Uint8List.sublistView(packet, i, end));
+          await _raceCancel(
+            ble.writeChunk(Uint8List.sublistView(packet, i, end)),
+            cancel,
+          );
           if (end < packet.length) {
-            await Future<void>.delayed(
-              stepDelayOverride ?? const Duration(milliseconds: 30),
+            await _raceCancel(
+              Future<void>.delayed(
+                stepDelayOverride ?? const Duration(milliseconds: 30),
+              ),
+              cancel,
             );
           }
         }
@@ -468,6 +632,7 @@ class DormLockController extends Notifier<DormLockState> {
       // Step 1: Request challenge Token (up to 4 attempts).
       Uint8List? tokenFrame;
       for (var attempt = 1; attempt <= 4; attempt++) {
+        _checkActive(opId, cancel);
         _log('请求 Token ($attempt/4)');
         final req = DormLockProtocol.buildGetTokenReq(_nextSeq());
         final waiter = waitCmd(
@@ -482,12 +647,16 @@ class DormLockController extends Notifier<DormLockState> {
           if (attempt == 4) {
             throw const DormLockBleException('门锁无响应，请靠近后重试');
           }
-          await Future<void>.delayed(
-            stepDelayOverride ?? const Duration(milliseconds: 260),
+          await _raceCancel(
+            Future<void>.delayed(
+              stepDelayOverride ?? const Duration(milliseconds: 260),
+            ),
+            cancel,
           );
         }
       }
 
+      _checkActive(opId, cancel);
       final tokenStatus = DormLockProtocol.frameStatusCode(tokenFrame!);
       if (tokenStatus != 0) {
         throw DormLockBleException(
@@ -512,7 +681,11 @@ class DormLockController extends Notifier<DormLockState> {
         const Duration(seconds: 5),
       );
       await writePacket(openReq);
-      final openFrame = await openWaiter.catchError((Object _) => Uint8List(0));
+      final openFrame = await openWaiter.catchError(
+        (Object _) => Uint8List(0),
+        test: (error) => error is! _UnlockCancelledException,
+      );
+      _checkActive(opId, cancel);
       if (openFrame.length < 12) {
         throw const DormLockBleException('未收到开锁确认');
       }
@@ -524,6 +697,9 @@ class DormLockController extends Notifier<DormLockState> {
         throw DormLockBleException(hint);
       }
 
+      _lockCurrentlyOpen = true;
+      _openToken = token;
+      _openKey = key;
       _log('开锁成功');
       HapticFeedback.mediumImpact();
 
@@ -531,21 +707,18 @@ class DormLockController extends Notifier<DormLockState> {
       final holdSecs = state.holdSeconds;
       final tickDuration = stepDelayOverride ?? const Duration(seconds: 1);
       for (var remain = holdSecs; remain > 0; remain--) {
-        if (!ref.mounted) {
-          return;
-        }
+        _checkActive(opId, cancel);
         state = state.copyWith(
           phase: DormLockPhase.unlocked,
           countdownSeconds: remain,
           statusMessage: '已开锁',
         );
-        await Future<void>.delayed(tickDuration);
+        await _raceCancel(Future<void>.delayed(tickDuration), cancel);
       }
 
       // Step 4: Auto-close command.
-      if (!ref.mounted) {
-        return;
-      }
+      _checkActive(opId, cancel);
+      _lockCurrentlyOpen = false;
       state = state.copyWith(
         phase: DormLockPhase.closing,
         countdownSeconds: 0,
@@ -564,7 +737,9 @@ class DormLockController extends Notifier<DormLockState> {
       await writePacket(closeReq);
       final closeFrame = await closeWaiter.catchError(
         (Object _) => Uint8List(0),
+        test: (error) => error is! _UnlockCancelledException,
       );
+      _checkActive(opId, cancel);
       if (closeFrame.length >= 12 &&
           DormLockProtocol.frameStatusCode(closeFrame) == 0) {
         _log('自动关锁成功');
@@ -584,9 +759,11 @@ class DormLockController extends Notifier<DormLockState> {
         }
       }
       _scheduleResetToIdle();
+    } on _UnlockCancelledException {
+      // State and BLE cleanup are already handled by `_abortActiveUnlock`.
     } on DormLockBleException catch (exc) {
-      _log('BLE 错误: ${exc.message}');
-      if (ref.mounted) {
+      if (_operationId == opId && ref.mounted) {
+        _log('BLE 错误: ${exc.message}');
         state = state.copyWith(
           phase: DormLockPhase.error,
           statusMessage: exc.message,
@@ -595,8 +772,8 @@ class DormLockController extends Notifier<DormLockState> {
         _scheduleResetToIdle();
       }
     } catch (exc) {
-      _log('开锁异常: $exc');
-      if (ref.mounted) {
+      if (_operationId == opId && ref.mounted) {
+        _log('开锁异常: $exc');
         state = state.copyWith(
           phase: DormLockPhase.error,
           statusMessage: '开锁失败，请重试',
@@ -606,7 +783,13 @@ class DormLockController extends Notifier<DormLockState> {
       }
     } finally {
       await notifySub?.cancel();
-      await ble.disconnect();
+      if (_operationId == opId) {
+        _activeCancel = null;
+        _lockCurrentlyOpen = false;
+        _openToken = null;
+        _openKey = null;
+        await ble.disconnect();
+      }
     }
   }
 

@@ -99,7 +99,8 @@ class DormLockBleBridge(private val activity: Activity) : MethodChannel.MethodCa
                 handleWrite(hex, result)
             }
             "disconnect" -> {
-                disconnectGatt()
+                stopScanInternal(cancelPending = true)
+                disconnectGatt(cancelPending = true)
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -162,7 +163,7 @@ class DormLockBleBridge(private val activity: Activity) : MethodChannel.MethodCa
             return
         }
 
-        stopScanInternal()
+        stopScanInternal(cancelPending = true)
         scanner = bleScanner
         pendingScanResult = result
         val expected = normalizeName(targetId)
@@ -228,7 +229,7 @@ class DormLockBleBridge(private val activity: Activity) : MethodChannel.MethodCa
         mainHandler.postDelayed(timeout, timeoutMs)
     }
 
-    private fun stopScanInternal() {
+    private fun stopScanInternal(cancelPending: Boolean = false) {
         scanTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
         scanTimeoutRunnable = null
         val cb = scanCallback
@@ -237,6 +238,15 @@ class DormLockBleBridge(private val activity: Activity) : MethodChannel.MethodCa
             try {
                 scanner?.stopScan(cb)
             } catch (_: Exception) {
+            }
+        }
+        if (cancelPending) {
+            val pending = pendingScanResult
+            pendingScanResult = null
+            if (pending != null) {
+                mainHandler.post {
+                    pending.error("CANCELLED", "已取消开锁", null)
+                }
             }
         }
     }
@@ -428,11 +438,21 @@ class DormLockBleBridge(private val activity: Activity) : MethodChannel.MethodCa
         mainHandler.post { eventSink?.success(hex) }
     }
 
-    private fun disconnectGatt() {
+    private fun disconnectGatt(cancelPending: Boolean = false) {
         clearConnectTimeout()
+        val pendingConnect = pendingConnectResult
+        val pendingDiscover = pendingDiscoverResult
+        val pendingWrite = pendingWriteResult
         pendingConnectResult = null
         pendingDiscoverResult = null
         pendingWriteResult = null
+        if (cancelPending) {
+            mainHandler.post {
+                pendingConnect?.error("CANCELLED", "已取消开锁", null)
+                pendingDiscover?.error("CANCELLED", "已取消开锁", null)
+                pendingWrite?.error("CANCELLED", "已取消开锁", null)
+            }
+        }
         writeChar = null
         val g = gatt
         gatt = null
@@ -449,8 +469,8 @@ class DormLockBleBridge(private val activity: Activity) : MethodChannel.MethodCa
     }
 
     fun cleanup() {
-        stopScanInternal()
-        disconnectGatt()
+        stopScanInternal(cancelPending = true)
+        disconnectGatt(cancelPending = true)
     }
 
     private fun normalizeName(raw: String): String =

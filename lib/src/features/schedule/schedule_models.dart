@@ -16,7 +16,7 @@ enum ScheduleType {
   final String defaultWatermark;
 }
 
-enum ScheduleSource { portalCourse, userCreated }
+enum ScheduleSource { portalCourse, userCreated, jwExam }
 
 enum SchedulePaletteStyle { vivid, tonal }
 

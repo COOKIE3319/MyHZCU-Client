@@ -1,10 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:my_hzcu/src/app/app.dart';
 import 'package:my_hzcu/src/app/theme.dart';
+import 'package:my_hzcu/src/core/auth/cas_client.dart';
 import 'package:my_hzcu/src/core/auth/cas_controller.dart';
 import 'package:my_hzcu/src/core/auth/cas_credential_store.dart';
+import 'package:my_hzcu/src/core/auth/cas_http.dart';
+import 'package:my_hzcu/src/core/auth/cas_models.dart';
 import 'package:my_hzcu/src/features/schedule/schedule_controller.dart';
 import 'package:my_hzcu/src/features/schedule/schedule_layout.dart';
 import 'package:my_hzcu/src/features/schedule/schedule_models.dart';
@@ -29,6 +34,22 @@ class _MemPrefs extends Fake implements SharedPreferencesWithCache {
   Future<void> setBool(String key, bool value) async {
     _map[key] = value;
   }
+}
+
+class _FakeScheduleTransport implements CasHttpTransport {
+  _FakeScheduleTransport(this._handler);
+
+  final CasHttpResponse Function(CasHttpRequest req) _handler;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<CasHttpResponse> send(CasHttpRequest request) async =>
+      _handler(request);
+
+  @override
+  void close() {}
 }
 
 void main() {
@@ -324,6 +345,192 @@ void main() {
       expect(find.text('教务'), findsOneWidget);
       expect(find.text('生活'), findsOneWidget);
       expect(find.text('指南'), findsOneWidget);
+    });
+
+    test('syncFromPortal also syncs JW exams into schedule without losing user items', () async {
+      final prefs = _MemPrefs();
+      final store = MemoryCasCredentialStore();
+      final now = DateTime.now();
+      await store.saveCredentials(
+        const CasCredentials(username: '32300001', password: 'secret'),
+      );
+      await store.saveSession(
+        CasSession(
+          username: '32300001',
+          tgcCookieName: 'CASTGC',
+          tgcValue: 'TGT-sync-test',
+          issuedAt: now,
+          expiresAt: now.add(const Duration(hours: 8)),
+        ),
+      );
+
+      final transport = _FakeScheduleTransport((req) {
+        if (req.uri.path.endsWith('/ydmh/api/casUser')) {
+          return CasHttpResponse(
+            statusCode: 200,
+            uri: req.uri,
+            headers: const {},
+            body: jsonEncode({
+              'code': '200',
+              'data': {
+                'code': '200',
+                'user': {'token': 'portal-token-1', 'xh': '32300001'},
+              },
+            }),
+          );
+        }
+        if (req.uri.path.endsWith('/ydmh/api/txxx')) {
+          return CasHttpResponse(
+            statusCode: 200,
+            uri: req.uri,
+            headers: const {},
+            body: jsonEncode({
+              'code': 200,
+              'data': {'xm': '测试同学', 'xh': '32300001'},
+            }),
+          );
+        }
+        if (req.uri.path.endsWith('/ydmh/api/listJcKcb')) {
+          return CasHttpResponse(
+            statusCode: 200,
+            uri: req.uri,
+            headers: const {},
+            body: jsonEncode([
+              {'jc': '1', 'kssj': '08:00', 'jssj': '08:45'},
+              {'jc': '2', 'kssj': '08:50', 'jssj': '09:35'},
+            ]),
+          );
+        }
+        if (req.uri.path.endsWith('/ydmh/api/listZcKcb')) {
+          return CasHttpResponse(
+            statusCode: 200,
+            uri: req.uri,
+            headers: const {},
+            body: jsonEncode([
+              {
+                'djz': '13',
+                'xqmc': '2026-2027学年第1学期',
+                'kssj': '2026-12-07',
+                'jssj': '2026-12-13',
+                'sfdqz': 1,
+              },
+            ]),
+          );
+        }
+        if (req.uri.path.endsWith('/ydmh/api/listXskcKcb')) {
+          return CasHttpResponse(
+            statusCode: 200,
+            uri: req.uri,
+            headers: const {},
+            body: jsonEncode([
+              {
+                'zj': '1',
+                'ksjc': '1',
+                'jsjc': '2',
+                'ksz': '1',
+                'jsz': '16',
+                'skjs': '理四202',
+                'rkls': '王老师',
+                'dsz': '线性代数<br>{第1-16周}<br>王老师<br>',
+                'kcmc': '线性代数',
+              },
+            ]),
+          );
+        }
+        if (req.uri.host == 'ca.hzcu.edu.cn' && req.uri.path == '/cas/login') {
+          final service = req.uri.queryParameters['service'] ?? '';
+          return CasHttpResponse(
+            statusCode: 302,
+            uri: req.uri,
+            headers: {'location': '$service?ticket=ST-jw-sync'},
+            body: '',
+          );
+        }
+        if (req.uri.host == 'ijw.hzcu.edu.cn' &&
+            req.uri.path == '/sso/ddlogin') {
+          return CasHttpResponse(
+            statusCode: 200,
+            uri: req.uri,
+            headers: const {'set-cookie': 'JSESSIONID=jw-1; Path=/'},
+            body: '<html>ok</html>',
+          );
+        }
+        if (req.uri.path.contains('kscx_cxXsksxxIndex.html')) {
+          return CasHttpResponse(
+            statusCode: 200,
+            uri: req.uri,
+            headers: const {},
+            body: jsonEncode({
+              'items': [
+                {
+                  'kch': 'M101',
+                  'kcmc': '线性代数期末考试',
+                  'kssj': '2027-01-18(14:00-16:00)',
+                  'cdmc': '教三405',
+                  'zwh': '9',
+                  'ksmc': '期末考试',
+                  'ksfs': '闭卷',
+                  'jsxx': 'T1/王老师',
+                  'xf': '3.0',
+                  'xnm': '2026',
+                  'xqmmc': '1',
+                },
+              ],
+            }),
+          );
+        }
+        return CasHttpResponse(
+          statusCode: 404,
+          uri: req.uri,
+          headers: const {},
+          body: '{}',
+        );
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          appearancePreferencesProvider.overrideWithValue(prefs),
+          casCredentialStoreProvider.overrideWithValue(store),
+          casClientProvider.overrideWithValue(CasClient(transport: transport)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // Wait for CAS cold-start restore.
+      container.read(casAuthProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      // Add a user event first.
+      await container
+          .read(scheduleProvider.notifier)
+          .addItem(
+            ScheduleItem(
+              id: 'user-1',
+              title: '社团例会',
+              type: ScheduleType.activity,
+              date: DateTime(2026, 12, 8),
+              startMinute: 19 * 60,
+            ),
+          );
+
+      final ok = await container
+          .read(scheduleProvider.notifier)
+          .syncFromPortal();
+      expect(ok, isTrue);
+
+      final items = container.read(scheduleProvider).items;
+      expect(items.any((e) => e.id == 'user-1'), isTrue);
+      expect(
+        items.any(
+          (e) => e.source == ScheduleSource.portalCourse && e.title == '线性代数',
+        ),
+        isTrue,
+      );
+      final exam = items.firstWhere((e) => e.source == ScheduleSource.jwExam);
+      expect(exam.title, '线性代数期末考试');
+      expect(exam.type, ScheduleType.exam);
+      expect(exam.location, '教三405 · 9号座');
+      expect(exam.date, DateTime(2027, 1, 18));
     });
   });
 }

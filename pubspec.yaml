@@ -1,7 +1,7 @@
 name: my_hzcu
 description: MyHZCU跨平台客户端。
 publish_to: none
-version: 0.4.1+4
+version: 0.5.4+6
 
 environment:
   sdk: ^3.13.0

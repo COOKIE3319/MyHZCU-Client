@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
 
 import '../auth/cas_client.dart';
 import '../auth/cas_models.dart';
@@ -106,17 +108,25 @@ class CjglClient {
   String ssoServiceUrl({String target = '/userInfo'}) =>
       '$ssoOrigin/ua/login?platform=H5&target=${Uri.encodeQueryComponent(target)}';
 
-  /// Resolves a relative `/gungnir-static/...` OSS path into a full image URL.
+  /// Resolves an OSS token or relative `/gungnir-static/...` path into a full
+  /// image URL matching `cjh52`'s `rA` helper.
   String? resolveAssetUrl(String? path) {
     final trimmed = path?.trim();
     if (trimmed == null || trimmed.isEmpty) {
       return null;
     }
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:image')) {
       return trimmed;
     }
-    final normalized = trimmed.startsWith('/') ? trimmed : '/$trimmed';
-    return '$ossOrigin$normalized';
+    if (trimmed.contains('gungnir-static') ||
+        trimmed.contains('gungnir-thumb')) {
+      final normalized = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+      return '$ossOrigin$normalized';
+    }
+    final clean = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
+    return '$ossOrigin/gungnir-static/$clean';
   }
 
   /// Sends a signed JSON POST request to `https://cjh52.hzcu.edu.cn<path>`
@@ -140,6 +150,73 @@ class CjglClient {
       body: bodyJson,
     );
     return _unwrapResponse(resp.statusCode, resp.body);
+  }
+
+  /// Uploads a single file to `/oss/multi_upload` using signed headers (signed
+  /// with empty body `{}` per `cjh52` `Me()` upload helper) and returns its
+  /// OSS object token.
+  Future<String> uploadFile({
+    required CjglSession session,
+    required String filename,
+    required Uint8List bytes,
+    String mimeType = 'image/jpeg',
+  }) async {
+    const uploadPath = '/oss/multi_upload';
+    final boundary = _randomBoundary();
+    final headers = CjglCrypto.buildSignedHeaders(
+      path: uploadPath,
+      bodyJson: '{}',
+      token: session.token,
+      appCode: session.appCode,
+    );
+    headers['Content-Type'] = 'multipart/form-data; boundary=$boundary';
+
+    final safeFilename = filename.replaceAll('"', '_');
+    final builder = BytesBuilder(copy: false)
+      ..add(
+        utf8.encode(
+          '--$boundary\r\n'
+          'Content-Disposition: form-data; name="files"; '
+          'filename="$safeFilename"\r\n'
+          'Content-Type: $mimeType\r\n\r\n',
+        ),
+      )
+      ..add(bytes)
+      ..add(utf8.encode('\r\n--$boundary--\r\n'));
+
+    final resp = await _casClient.sendRaw(
+      method: 'POST',
+      uri: Uri.parse('$apiOrigin$uploadPath'),
+      headers: headers,
+      bodyBytes: builder.toBytes(),
+      timeoutOverride: const Duration(seconds: 45),
+    );
+    final data = _unwrapResponse(resp.statusCode, resp.body);
+    if (data is List && data.isNotEmpty) {
+      final first = data.first;
+      if (first is Map) {
+        final token = first['token'];
+        final size = first['size'];
+        if (token is String &&
+            token.trim().isNotEmpty &&
+            (size is! num || size > 0)) {
+          return token.trim();
+        }
+      } else if (first is String && first.trim().isNotEmpty) {
+        return first.trim();
+      }
+    }
+    throw const CasException('请假凭证上传失败，请重新上传');
+  }
+
+  static String _randomBoundary() {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final rng = Random.secure();
+    final suffix = List.generate(
+      24,
+      (_) => chars[rng.nextInt(chars.length)],
+    ).join();
+    return '----MyHzcuBoundary$suffix';
   }
 
   static Object? _unwrapResponse(int statusCode, String body) {
