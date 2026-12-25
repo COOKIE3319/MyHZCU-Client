@@ -1,10 +1,12 @@
 import CoreBluetooth
 import Flutter
+import PhotosUI
 import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var dormLockBleBridge: DormLockBleBridge?
+  private var imagePickerBridge: ImagePickerBridge?
 
   override func application(
     _ application: UIApplication,
@@ -15,9 +17,14 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let bridge = DormLockBleBridge()
-    bridge.register(messenger: engineBridge.applicationRegistrar.messenger())
-    dormLockBleBridge = bridge
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    let bleBridge = DormLockBleBridge()
+    bleBridge.register(messenger: messenger)
+    dormLockBleBridge = bleBridge
+
+    let pickerBridge = ImagePickerBridge()
+    pickerBridge.register(messenger: messenger)
+    imagePickerBridge = pickerBridge
   }
 }
 
@@ -106,7 +113,7 @@ private final class DormLockBleBridge: NSObject, FlutterStreamHandler, CBCentral
       let hex = args?["hex"] as? String ?? ""
       handleWrite(hex: hex, result: result)
     case "disconnect":
-      disconnectInternal()
+      disconnectInternal(cancelPending: true)
       result(nil)
     default:
       result(FlutterMethodNotImplemented)
@@ -153,7 +160,7 @@ private final class DormLockBleBridge: NSObject, FlutterStreamHandler, CBCentral
       return
     }
 
-    stopScanInternal()
+    stopScanInternal(cancelPending: true)
     scanTargetNormalized = normalizeName(targetId)
     pendingScanResult = result
     central.scanForPeripherals(
@@ -170,11 +177,15 @@ private final class DormLockBleBridge: NSObject, FlutterStreamHandler, CBCentral
     }
   }
 
-  private func stopScanInternal() {
+  private func stopScanInternal(cancelPending: Bool = false) {
     scanTimer?.invalidate()
     scanTimer = nil
     if central?.isScanning == true {
       central?.stopScan()
+    }
+    if cancelPending, let pending = pendingScanResult {
+      pendingScanResult = nil
+      pending(FlutterError(code: "CANCELLED", message: "已取消开锁", details: nil))
     }
   }
 
@@ -230,12 +241,18 @@ private final class DormLockBleBridge: NSObject, FlutterStreamHandler, CBCentral
     result(nil)
   }
 
-  private func disconnectInternal() {
-    stopScanInternal()
+  private func disconnectInternal(cancelPending: Bool = false) {
+    stopScanInternal(cancelPending: cancelPending)
     connectTimer?.invalidate()
     connectTimer = nil
+    let pendingConnect = pendingConnectResult
+    let pendingDiscover = pendingDiscoverResult
     pendingConnectResult = nil
     pendingDiscoverResult = nil
+    if cancelPending {
+      pendingConnect?(FlutterError(code: "CANCELLED", message: "已取消开锁", details: nil))
+      pendingDiscover?(FlutterError(code: "CANCELLED", message: "已取消开锁", details: nil))
+    }
     writeCharacteristic = nil
     if let peripheral = activePeripheral {
       activePeripheral = nil
@@ -396,5 +413,145 @@ private final class DormLockBleBridge: NSObject, FlutterStreamHandler, CBCentral
       index = next
     }
     return data
+  }
+}
+
+/// Native iOS image picker bridge using `PHPickerViewController` (gallery) and
+/// `UIImagePickerController` (camera), matching `ImagePickerBridge.kt` on Android.
+private final class ImagePickerBridge: NSObject, PHPickerViewControllerDelegate,
+  UIImagePickerControllerDelegate, UINavigationControllerDelegate
+{
+  private static let channelName = "app.myhzcu.my_hzcu/image_picker"
+  private static let maxDimension: CGFloat = 1920
+
+  private var pendingResult: FlutterResult?
+
+  func register(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: Self.channelName, binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call: call, result: result)
+    }
+  }
+
+  private func handle(call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "pickImage" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    guard let presenter = topViewController() else {
+      result(FlutterError(code: "NO_PRESENTER", message: "无法打开图片选择器", details: nil))
+      return
+    }
+    pendingResult?(nil)
+    pendingResult = result
+
+    let args = call.arguments as? [String: Any]
+    let source = args?["source"] as? String ?? "gallery"
+    if source == "camera" {
+      guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+        finishWithError(code: "NO_CAMERA", message: "当前设备不支持拍照")
+        return
+      }
+      let picker = UIImagePickerController()
+      picker.sourceType = .camera
+      picker.delegate = self
+      presenter.present(picker, animated: true)
+    } else {
+      var config = PHPickerConfiguration()
+      config.selectionLimit = 1
+      config.filter = .images
+      let picker = PHPickerViewController(configuration: config)
+      picker.delegate = self
+      presenter.present(picker, animated: true)
+    }
+  }
+
+  func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+    picker.dismiss(animated: true)
+    guard let provider = results.first?.itemProvider,
+      provider.canLoadObject(ofClass: UIImage.self)
+    else {
+      finishSuccess(nil)
+      return
+    }
+    provider.loadObject(ofClass: UIImage.self) { [weak self] object, _ in
+      DispatchQueue.main.async {
+        guard let self else { return }
+        if let image = object as? UIImage {
+          self.deliver(image: image)
+        } else {
+          self.finishWithError(code: "DECODE_ERROR", message: "无法读取所选图片")
+        }
+      }
+    }
+  }
+
+  func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+    picker.dismiss(animated: true)
+    finishSuccess(nil)
+  }
+
+  func imagePickerController(
+    _ picker: UIImagePickerController,
+    didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+  ) {
+    picker.dismiss(animated: true)
+    if let image = info[.originalImage] as? UIImage {
+      deliver(image: image)
+    } else {
+      finishWithError(code: "DECODE_ERROR", message: "无法读取拍摄照片")
+    }
+  }
+
+  private func deliver(image: UIImage) {
+    let resized = resizeIfNeeded(image)
+    guard let data = resized.jpegData(compressionQuality: 0.8), !data.isEmpty else {
+      finishWithError(code: "ENCODE_ERROR", message: "图片压缩失败")
+      return
+    }
+    finishSuccess([
+      "filename": "voucher.jpg",
+      "bytes": FlutterStandardTypedData(bytes: data),
+      "mimeType": "image/jpeg",
+    ])
+  }
+
+  private func resizeIfNeeded(_ image: UIImage) -> UIImage {
+    let longest = max(image.size.width, image.size.height)
+    guard longest > Self.maxDimension else { return image }
+    let ratio = Self.maxDimension / longest
+    let targetSize = CGSize(
+      width: max(1, (image.size.width * ratio).rounded()),
+      height: max(1, (image.size.height * ratio).rounded())
+    )
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    return UIGraphicsImageRenderer(size: targetSize, format: format).image { _ in
+      image.draw(in: CGRect(origin: .zero, size: targetSize))
+    }
+  }
+
+  private func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let keyWindow =
+      scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+      ?? scenes.flatMap(\.windows).first
+    var top = keyWindow?.rootViewController
+    while let presented = top?.presentedViewController {
+      top = presented
+    }
+    return top
+  }
+
+  private func finishSuccess(_ value: Any?) {
+    let pending = pendingResult
+    pendingResult = nil
+    pending?(value)
+  }
+
+  private func finishWithError(code: String, message: String) {
+    let pending = pendingResult
+    pendingResult = nil
+    pending?(FlutterError(code: code, message: message, details: nil))
   }
 }

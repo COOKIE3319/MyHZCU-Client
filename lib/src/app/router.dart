@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/auth/cas_login_page.dart';
+import '../features/course_leave/course_leave_page.dart';
 import '../features/dorm_lock/dorm_lock_page.dart';
 import '../features/schedule/schedule_models.dart';
 import '../features/schedule/schedule_page.dart';

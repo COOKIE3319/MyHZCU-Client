@@ -128,15 +128,39 @@ void main() {
 
     await tester.tap(find.text('页面与显示'));
     await tester.pumpAndSettle();
+    // Light mode shows 白色; dark mode switches its label to 黑色.
+    expect(find.text('白色'), findsOneWidget);
     await tester.tap(find.text('深色'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('蓝色'));
+    expect(find.text('黑色'), findsOneWidget);
+
+    await tester.tap(find.text('黑色'));
     await tester.pumpAndSettle();
-    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    var app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(
+      app.darkTheme?.colorScheme.primary,
+      buildTheme(Brightness.dark, AppThemeColor.monochrome).colorScheme.primary,
+    );
+
+    // Custom color picker saves and persists user-picked hex color.
+    await tester.drag(find.byType(ListView), const Offset(0, -240));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('自定义'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '#E53935');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('应用主题色'));
+    await tester.pumpAndSettle();
+
+    app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.dark);
     expect(
       app.darkTheme?.colorScheme.primary,
-      buildTheme(Brightness.dark, AppThemeColor.blue).colorScheme.primary,
+      buildTheme(
+        Brightness.dark,
+        AppThemeColor.custom,
+        customColor: const Color(0xFFE53935),
+      ).colorScheme.primary,
     );
 
     await tester.tap(find.byType(BackButton));

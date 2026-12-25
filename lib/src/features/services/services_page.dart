@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
-import '../schedule/schedule_models.dart';
 import 'service_catalog.dart';
 
 void openCampusService(BuildContext context, CampusServiceEntry service) {
@@ -512,92 +511,6 @@ class GuidePage extends StatelessWidget {
                   ),
                 );
               },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Course Leave page (`服务 → 课程请假`), accepting optional [QuickLeaveDraft]
-/// parameters passed from a course detail drawer's 「快速请假」 button.
-class CourseLeavePage extends StatelessWidget {
-  const CourseLeavePage({this.draft, super.key});
-
-  final QuickLeaveDraft? draft;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final d = draft;
-
-    return Scaffold(
-      backgroundColor: colors.surfaceContainerLowest,
-      appBar: AppBar(
-        title: const Text('课程请假'),
-        centerTitle: true,
-        backgroundColor: colors.surfaceContainerLowest,
-        scrolledUnderElevation: 0,
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
-              padding: const EdgeInsets.all(spaceMedium),
-              children: [
-                if (d != null)
-                  Card.outlined(
-                    child: Column(
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.book_outlined),
-                          title: const Text('课程'),
-                          trailing: Text(d.courseTitle),
-                        ),
-                        if (d.teacher != null) ...[
-                          const Divider(height: 1, indent: spaceMedium),
-                          ListTile(
-                            leading: const Icon(Icons.person_outline),
-                            title: const Text('教师'),
-                            trailing: Text(d.teacher!),
-                          ),
-                        ],
-                        if (d.location != null) ...[
-                          const Divider(height: 1, indent: spaceMedium),
-                          ListTile(
-                            leading: const Icon(Icons.place_outlined),
-                            title: const Text('地点'),
-                            trailing: Text(d.location!),
-                          ),
-                        ],
-                        const Divider(height: 1, indent: spaceMedium),
-                        ListTile(
-                          leading: const Icon(Icons.schedule_outlined),
-                          title: const Text('请假时段'),
-                          subtitle: Text(formatIsoDate(d.date)),
-                          trailing: Text(
-                            '${formatMinuteOfDay(d.startMinute)}-${formatMinuteOfDay(d.endMinute)}',
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Card.outlined(
-                    child: ListTile(
-                      leading: Icon(
-                        Icons.edit_calendar_outlined,
-                        color: colors.primary,
-                      ),
-                      title: const Text('课程请假'),
-                      subtitle: const Text('敬请期待'),
-                    ),
-                  ),
-              ],
             ),
           ),
         ),

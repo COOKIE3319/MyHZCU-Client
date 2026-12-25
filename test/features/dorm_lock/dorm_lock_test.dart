@@ -438,5 +438,182 @@ void main() {
       expect(DormLockController.isCardOnlyDorm('云栖1-201'), isTrue);
       expect(DormLockController.isCardOnlyDorm('求真1-109'), isFalse);
     });
+
+    test('Issue #8: 开锁扫描中切换门锁会立即中止旧过程并允许新门锁立即开锁', () async {
+      final lockStore = MemoryDormLockKeyStore();
+      const keyA = DormLockKey(
+        keyId: '00112233445566778899aabbccddeeff',
+        bluetoothId: 'BLELOCKAAAAAAAAAAAA',
+        name: '问源1-101',
+        loginName: '13800138000',
+        createTime: '2026031516',
+        expireTime: '2027060116',
+        hardVersion: '2.1.xy.N14.210315',
+      );
+      const keyB = DormLockKey(
+        keyId: 'ffeeddccbbaa99887766554433221100',
+        bluetoothId: 'BLELOCKBBBBBBBBBBBB',
+        name: '问源1-102',
+        loginName: '13800138000',
+        createTime: '2026031516',
+        expireTime: '2027060116',
+        hardVersion: '2.1.xy.N14.210315',
+      );
+      await lockStore.saveKeys([keyA, keyB]);
+      await lockStore.saveActiveKeyId(keyA.keyId);
+
+      final hangingScanA = Completer<BleScannedDevice>();
+      final ble = _HangingFirstScanBleTransport(hangingScanA);
+      addTearDown(ble.dispose);
+
+      final container = ProviderContainer(
+        overrides: [
+          appearancePreferencesProvider.overrideWithValue(_MemPrefs()),
+          casCredentialStoreProvider.overrideWithValue(
+            MemoryCasCredentialStore(),
+          ),
+          dormLockKeyStoreProvider.overrideWithValue(lockStore),
+          dormLockBleProvider.overrideWithValue(ble),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(dormLockProvider.notifier);
+      await controller.ensureKeys();
+      expect(container.read(dormLockProvider).activeKey?.keyId, keyA.keyId);
+
+      // Start unlocking Lock A; its scan hangs indefinitely until cancelled.
+      final unlockA = controller.unlock(
+        stepDelayOverride: const Duration(milliseconds: 10),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(container.read(dormLockProvider).phase, DormLockPhase.scanning);
+      expect(ble.scannedTargets, ['BLELOCKAAAAAAAAAAAA']);
+
+      // Selecting the SAME key must NOT abort the ongoing unlock.
+      controller.selectKey(keyA.keyId);
+      expect(container.read(dormLockProvider).phase, DormLockPhase.scanning);
+      expect(ble.disconnectCalls, 0);
+
+      // Switch to Lock B mid-scan: old unlock MUST abort immediately!
+      controller.selectKey(keyB.keyId);
+      expect(container.read(dormLockProvider).activeKey?.keyId, keyB.keyId);
+      expect(container.read(dormLockProvider).phase, DormLockPhase.idle);
+      expect(container.read(dormLockProvider).isBusy, isFalse);
+
+      // Even though `hangingScanA` NEVER completed, unlockA terminates cleanly
+      // and Lock B can immediately start and complete its full unlock cycle!
+      await unlockA.timeout(const Duration(milliseconds: 500));
+      expect(ble.disconnectCalls, greaterThanOrEqualTo(1));
+
+      await controller.unlock(
+        stepDelayOverride: const Duration(milliseconds: 10),
+      );
+      expect(ble.scannedTargets, [
+        'BLELOCKAAAAAAAAAAAA',
+        'BLELOCKBBBBBBBBBBBB',
+      ]);
+      expect(container.read(dormLockProvider).phase, DormLockPhase.closed);
+      // Lock B completed GetToken + OpenLock + CloseLock cleanly.
+      expect(ble.writtenPackets.length, 3);
+    });
+
+    test('Issue #8: 倒计时期间切换门锁会提前下发关锁指令并立即释放新门锁', () async {
+      final lockStore = MemoryDormLockKeyStore();
+      const keyA = DormLockKey(
+        keyId: '00112233445566778899aabbccddeeff',
+        bluetoothId: 'BLELOCKAAAAAAAAAAAA',
+        name: '问源1-101',
+        loginName: '13800138000',
+        createTime: '2026031516',
+        expireTime: '2027060116',
+        hardVersion: '2.1.xy.N14.210315',
+      );
+      const keyB = DormLockKey(
+        keyId: 'ffeeddccbbaa99887766554433221100',
+        bluetoothId: 'BLELOCKBBBBBBBBBBBB',
+        name: '问源1-102',
+        loginName: '13800138000',
+        createTime: '2026031516',
+        expireTime: '2027060116',
+        hardVersion: '2.1.xy.N14.210315',
+      );
+      await lockStore.saveKeys([keyA, keyB]);
+      await lockStore.saveActiveKeyId(keyA.keyId);
+
+      final ble = _FakeBleTransport();
+      addTearDown(ble.dispose);
+
+      final container = ProviderContainer(
+        overrides: [
+          appearancePreferencesProvider.overrideWithValue(_MemPrefs()),
+          casCredentialStoreProvider.overrideWithValue(
+            MemoryCasCredentialStore(),
+          ),
+          dormLockKeyStoreProvider.overrideWithValue(lockStore),
+          dormLockBleProvider.overrideWithValue(ble),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(dormLockProvider.notifier);
+      await controller.ensureKeys();
+      controller.setHoldSeconds(30);
+
+      final unlockA = controller.unlock(
+        stepDelayOverride: const Duration(milliseconds: 25),
+      );
+      for (var i = 0; i < 60; i++) {
+        if (container.read(dormLockProvider).phase == DormLockPhase.unlocked) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(container.read(dormLockProvider).phase, DormLockPhase.unlocked);
+
+      // Switch to Lock B during Lock A's countdown.
+      controller.selectKey(keyB.keyId);
+      expect(container.read(dormLockProvider).phase, DormLockPhase.idle);
+      await unlockA.timeout(const Duration(milliseconds: 500));
+
+      // Immediately unlock Lock B — Lock A should have sent actionClose first.
+      controller.setHoldSeconds(2);
+      await controller.unlock(
+        stepDelayOverride: const Duration(milliseconds: 10),
+      );
+      // 3 packets for A (GetToken, Open, early Close) + 3 packets for B.
+      expect(ble.writtenPackets.length, 6);
+      expect(
+        ByteData.sublistView(ble.writtenPackets[2]).getUint16(10, Endian.big),
+        2,
+      );
+      expect(ble.lastScannedTarget, 'BLELOCKBBBBBBBBBBBB');
+    });
   });
+}
+
+class _HangingFirstScanBleTransport extends _FakeBleTransport {
+  _HangingFirstScanBleTransport(this._firstScanCompleter);
+
+  final Completer<BleScannedDevice> _firstScanCompleter;
+  final scannedTargets = <String>[];
+
+  @override
+  Future<BleScannedDevice> scanForLock(
+    String targetNormalizedName, {
+    Duration timeout = const Duration(seconds: 12),
+  }) {
+    scanCalls++;
+    lastScannedTarget = targetNormalizedName;
+    scannedTargets.add(targetNormalizedName);
+    if (scanCalls == 1) {
+      return _firstScanCompleter.future;
+    }
+    return Future<BleScannedDevice>.value(
+      BleScannedDevice(
+        address: '11:22:33:44:55:66',
+        name: targetNormalizedName,
+      ),
+    );
+  }
 }

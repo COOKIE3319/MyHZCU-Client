@@ -166,10 +166,29 @@ class TermsSettingsPage extends StatelessWidget {
 class DisplaySettingsPage extends ConsumerWidget {
   const DisplaySettingsPage({super.key});
 
+  Future<void> _openCustomColorSheet(
+    BuildContext context,
+    AppearanceController controller,
+    Color initialColor,
+  ) async {
+    final picked = await showModalBottomSheet<Color>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _CustomColorPickerSheet(initialColor: initialColor),
+    );
+    if (picked != null) {
+      await controller.selectCustomColor(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appearance = ref.watch(appearanceProvider);
     final controller = ref.read(appearanceProvider.notifier);
+    final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final colors = theme.colorScheme;
     const modes = {
       ThemeMode.system: '跟随系统',
       ThemeMode.light: '浅色',
@@ -195,18 +214,318 @@ class DisplaySettingsPage extends ConsumerWidget {
           rows: [
             for (final color in AppThemeColor.values)
               _ChoiceRow(
-                label: color.label,
+                label: color.labelForBrightness(brightness),
+                subtitle:
+                    color == AppThemeColor.custom &&
+                        appearance.color == AppThemeColor.custom
+                    ? formatHexColor(appearance.customColor)
+                    : null,
                 selected: color == appearance.color,
-                leading: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: color.seed,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const SizedBox.square(dimension: 22),
+                leading: _ThemeColorSwatch(
+                  color: color,
+                  brightness: brightness,
+                  customColor: appearance.customColor,
+                  borderColor: colors.outlineVariant,
                 ),
-                onTap: () => controller.selectColor(color),
+                onTap: () {
+                  if (color == AppThemeColor.custom) {
+                    _openCustomColorSheet(
+                      context,
+                      controller,
+                      appearance.customColor,
+                    );
+                  } else {
+                    controller.selectColor(color);
+                  }
+                },
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ThemeColorSwatch extends StatelessWidget {
+  const _ThemeColorSwatch({
+    required this.color,
+    required this.brightness,
+    required this.customColor,
+    required this.borderColor,
+  });
+
+  final AppThemeColor color;
+  final Brightness brightness;
+  final Color customColor;
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    if (color == AppThemeColor.monochrome) {
+      final fill = brightness == Brightness.dark ? Colors.black : Colors.white;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: fill,
+          shape: BoxShape.circle,
+          border: Border.all(color: borderColor, width: 1.5),
+        ),
+        child: const SizedBox.square(dimension: 22),
+      );
+    }
+    if (color == AppThemeColor.custom) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: customColor,
+          shape: BoxShape.circle,
+          border: Border.all(color: borderColor, width: 1),
+        ),
+        child: SizedBox.square(
+          dimension: 22,
+          child: Icon(
+            Icons.palette_outlined,
+            size: 13,
+            color: customColor.computeLuminance() > 0.5
+                ? Colors.black87
+                : Colors.white,
+          ),
+        ),
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(color: color.seed, shape: BoxShape.circle),
+      child: const SizedBox.square(dimension: 22),
+    );
+  }
+}
+
+class _CustomColorPickerSheet extends StatefulWidget {
+  const _CustomColorPickerSheet({required this.initialColor});
+
+  final Color initialColor;
+
+  @override
+  State<_CustomColorPickerSheet> createState() =>
+      _CustomColorPickerSheetState();
+}
+
+class _CustomColorPickerSheetState extends State<_CustomColorPickerSheet> {
+  static const _presets = <Color>[
+    Color(0xFFE53935),
+    Color(0xFFD81B60),
+    Color(0xFF8E24AA),
+    Color(0xFF5E35B1),
+    Color(0xFF3949AB),
+    Color(0xFF1E88E5),
+    Color(0xFF00ACC1),
+    Color(0xFF00897B),
+    Color(0xFF43A047),
+    Color(0xFFF4511E),
+    Color(0xFF6D4C41),
+    Color(0xFF546E7A),
+  ];
+
+  late HSLColor _hsl;
+  late final TextEditingController _hexController;
+
+  @override
+  void initState() {
+    super.initState();
+    _hsl = HSLColor.fromColor(widget.initialColor);
+    _hexController = TextEditingController(
+      text: formatHexColor(widget.initialColor),
+    );
+  }
+
+  @override
+  void dispose() {
+    _hexController.dispose();
+    super.dispose();
+  }
+
+  Color get _currentColor => _hsl.toColor();
+
+  void _updateHsl(HSLColor next) {
+    setState(() {
+      _hsl = next;
+      _hexController.text = formatHexColor(next.toColor());
+    });
+  }
+
+  void _onHexChanged(String raw) {
+    final parsed = tryParseHexColor(raw);
+    if (parsed != null) {
+      setState(() => _hsl = HSLColor.fromColor(parsed));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final preview = _currentColor;
+    final onPreview = preview.computeLuminance() > 0.5
+        ? Colors.black87
+        : Colors.white;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          spaceLarge,
+          0,
+          spaceLarge,
+          spaceLarge + bottomInset,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '自定义主题色',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: preview,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(Icons.color_lens_outlined, color: onPreview),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: TextField(
+                      controller: _hexController,
+                      onChanged: _onHexChanged,
+                      decoration: const InputDecoration(
+                        labelText: '颜色代码',
+                        hintText: '#2463A9',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final preset in _presets)
+                    GestureDetector(
+                      onTap: () => _updateHsl(HSLColor.fromColor(preset)),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: preset,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color:
+                                formatHexColor(preset) ==
+                                    formatHexColor(preview)
+                                ? colors.onSurface
+                                : colors.outlineVariant,
+                            width:
+                                formatHexColor(preset) ==
+                                    formatHexColor(preview)
+                                ? 2.5
+                                : 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _ColorSliderRow(
+                label: '色相',
+                value: _hsl.hue,
+                min: 0,
+                max: 360,
+                activeColor: preview,
+                onChanged: (v) => _updateHsl(_hsl.withHue(v)),
+              ),
+              _ColorSliderRow(
+                label: '饱和度',
+                value: _hsl.saturation,
+                min: 0,
+                max: 1,
+                activeColor: preview,
+                onChanged: (v) => _updateHsl(_hsl.withSaturation(v)),
+              ),
+              _ColorSliderRow(
+                label: '明度',
+                value: _hsl.lightness,
+                min: 0.15,
+                max: 0.85,
+                activeColor: preview,
+                onChanged: (v) => _updateHsl(_hsl.withLightness(v)),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 46,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(preview),
+                  child: const Text('应用主题色'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ColorSliderRow extends StatelessWidget {
+  const _ColorSliderRow({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.activeColor,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final Color activeColor;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 48,
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            activeColor: activeColor,
+            onChanged: onChanged,
+          ),
         ),
       ],
     );
@@ -294,10 +613,12 @@ class _ChoiceRow extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.subtitle,
     this.leading,
   });
 
   final String label;
+  final String? subtitle;
   final bool selected;
   final VoidCallback onTap;
   final Widget? leading;
@@ -306,6 +627,7 @@ class _ChoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       title: Text(label),
+      subtitle: subtitle != null ? Text(subtitle!) : null,
       leading: leading,
       trailing: selected ? const Icon(Icons.check) : null,
       selected: selected,

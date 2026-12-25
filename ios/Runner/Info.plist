@@ -28,6 +28,10 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>用于通过蓝牙连接并开启寝室智能门锁</string>
+	<key>NSCameraUsageDescription</key>
+	<string>用于拍摄并上传请假凭证照片</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>用于从相册选择并上传请假凭证照片</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSExceptionDomains</key>

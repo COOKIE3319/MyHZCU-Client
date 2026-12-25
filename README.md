@@ -10,6 +10,7 @@
 - **一码通**：接入 `iappdd` → `iapp` 实时码接口，内置纯 Dart 3DES-ECB + CRC-16/CCITT-FALSE 编解码器，支持联网自动刷新、断网离线出码与卡片信息解码页。
 - **我的信息**：通过 CAS 免登场景管理（`cjgl` / `cjh52`），展示基础信息与折叠画像分组、支持时段内编辑提交，并将基础学生档案加密持久化供其他服务复用。
 - **寝室门锁**：使用共享学生档案手机号拉取并加密缓存宿舍门锁钥匙，首次开锁按需申请蓝牙权限，通过原生 BLE 通道完成离线一键开锁与自动关锁。
+- **课程请假**：通过 CAS 免登场景管理（`cjgl` / `cjh52`），支持查看请假记录与审批流程、发起请假（选择在修/自定义课程、上传请假凭证）、删除与手动销假，并打通日程表「快速请假」自动预填时段与匹配课程。
 - **内置开发者模式**：在「我的 → 设置 → 版本号」连续点击开启悬浮调试器，可查看日志、会话状态与可调配置。
 
 ## 目录结构
@@ -22,7 +23,7 @@
 │   └── src/
 │       ├── app/            # 外壳、响应式导航、路由、主题与一级页分发
 │       ├── core/           # 跨模块基础能力（auth、cjgl、profile、debug）
-│       └── features/       # 独立业务模块（schedule、services、yimatong、user_info、dorm_lock、settings）
+│       └── features/       # 独立业务模块（schedule、services、yimatong、user_info、dorm_lock、course_leave、settings）
 └── test/                   # 与 lib/src/ 镜像对应的单元测试与 Widget 测试
 ```
 

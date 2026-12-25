@@ -147,7 +147,9 @@
 - **考试安排**：待补充
 - **成绩查询**：待补充
 - **我的考勤**：待补充
-- **课程请假**：待补充（需支持接收来自「日程详情 → 快速请假」的预填参数）
+- **课程请假（已接入）**：
+  - 认证与接口：复用 CAS → 场景管理（`cjgl` / `cjh52`）免登与签名链路，接入 `get_my_apply_ask_for_leave_base_list`、`get_ask_for_leave_detail`、`find_flow_all_approve_data`、`get_course_nature_list`、`get_class_info_by_uid`、`/oss/multi_upload`、`submit_audit`、`cancel_ask_for_leave` 与 `resumption_ask_for_leave`。
+  - 交互优化：将原网页右上角「申请」入口改为底部悬浮「发起请假」按钮；详情页展示审批节点、凭证全屏预览以及删除/手动销假操作；打通「日程表 → 详情 → 快速请假」，自动预填前后各扩展 20 分钟的请假时段并优先匹配在修官方课程。
 - **学在城院**：待补充
 - **智云课堂**：待补充
 - **寝室门锁（已接入）**：
