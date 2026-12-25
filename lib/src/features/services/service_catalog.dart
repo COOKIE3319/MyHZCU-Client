@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme.dart';
 
 const scheduleRoute = 'service-schedule';
+const examsRoute = 'service-exams';
+const gradesRoute = 'service-grades';
+const courseSelectionRoute = 'service-course-selection';
 const guideRoute = 'service-guide';
 const leaveRoute = 'service-leave';
 const yimatongRoute = 'service-yimatong';
@@ -66,12 +69,21 @@ const campusServiceCatalog = <CampusServiceEntry>[
     title: '考试安排',
     icon: Icons.event_note_outlined,
     categoryId: 'academic',
+    routeName: examsRoute,
   ),
   CampusServiceEntry(
     id: 'grades',
     title: '成绩查询',
     icon: Icons.grade_outlined,
     categoryId: 'academic',
+    routeName: gradesRoute,
+  ),
+  CampusServiceEntry(
+    id: 'course_selection',
+    title: '选课',
+    icon: Icons.playlist_add_check_outlined,
+    categoryId: 'academic',
+    routeName: courseSelectionRoute,
   ),
   CampusServiceEntry(
     id: 'attendance',

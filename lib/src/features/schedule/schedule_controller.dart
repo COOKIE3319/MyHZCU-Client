@@ -9,6 +9,8 @@ import '../../core/auth/cas_controller.dart';
 import '../../core/auth/cas_models.dart';
 import '../../core/auth/portal_client.dart';
 import '../../core/debug/debug_store.dart';
+import '../../core/jw/jw_models.dart';
+import '../../core/jw/jw_session_controller.dart';
 import 'schedule_models.dart';
 import 'schedule_widget_sync.dart';
 import 'timetable_portal_client.dart';
@@ -122,6 +124,10 @@ class ScheduleState {
 }
 
 class ScheduleController extends Notifier<ScheduleState> {
+  bool _examsSyncedThisSession = false;
+
+  bool get hasSyncedExamsThisSession => _examsSyncedThisSession;
+
   @override
   ScheduleState build() {
     final prefs = ref.watch(appearancePreferencesProvider);
@@ -248,8 +254,39 @@ class ScheduleController extends Notifier<ScheduleState> {
     );
   }
 
+  /// Replaces synced JW exam entries on the timetable with [exams] while
+  /// preserving portal courses and user-created schedule items.
+  Future<void> mergeSyncedExams(List<JwExamItem> exams) async {
+    final examItems = _dedupeExamScheduleItems(exams);
+    final retained = state.items
+        .where((item) => item.source != ScheduleSource.jwExam)
+        .toList();
+    final merged = [...retained, ...examItems];
+    _examsSyncedThisSession = true;
+    state = state.copyWith(items: merged);
+    await _persistItems(merged);
+  }
+
+  /// Best-effort background sync of current-semester exams into the timetable
+  /// when opening a cached timetable.
+  Future<void> syncExamsOnly() async {
+    if (_examsSyncedThisSession) {
+      return;
+    }
+    final auth = ref.read(casAuthProvider);
+    if (!auth.isBound) {
+      return;
+    }
+    final exams = await _tryFetchSemesterExams(state.semester);
+    if (exams == null || !ref.mounted) {
+      return;
+    }
+    await mergeSyncedExams(exams);
+  }
+
   /// Syncs bell periods, week list, and student courses for [weekNumber] (or
-  /// the active week when null) from `my.hzcu.edu.cn`.
+  /// the active week when null) from `my.hzcu.edu.cn`, and also syncs exam
+  /// arrangements from `ijw.hzcu.edu.cn` into the timetable.
   Future<bool> syncFromPortal({int? weekNumber}) async {
     if (state.isSyncing) {
       return false;
@@ -267,6 +304,18 @@ class ScheduleController extends Notifier<ScheduleState> {
         return true;
       }
 
+      List<ScheduleItem>? syncedExamItems;
+      if (weekNumber == null || !_examsSyncedThisSession) {
+        final exams = await _tryFetchSemesterExams(result.semester);
+        if (!ref.mounted) {
+          return true;
+        }
+        if (exams != null) {
+          syncedExamItems = _dedupeExamScheduleItems(exams);
+          _examsSyncedThisSession = true;
+        }
+      }
+
       final weekInfo = result.weeks.cast<TeachingWeekInfo?>().firstWhere(
         (w) => w!.weekNumber == result.weekNumber,
         orElse: () => null,
@@ -274,16 +323,19 @@ class ScheduleController extends Notifier<ScheduleState> {
       final weekMonday = weekInfo?.mondayDate ?? state.selectedWeekMonday;
       final weekEnd = weekMonday.add(const Duration(days: 6));
 
-      // Keep all user-created schedules and portal courses from other weeks;
-      // replace only this week's synced portal courses.
+      // Keep all user-created schedules, portal courses from other weeks, and
+      // existing exams (unless fresh exams were just synced).
       final retained = state.items.where((item) {
+        if (syncedExamItems != null && item.source == ScheduleSource.jwExam) {
+          return false;
+        }
         if (item.source != ScheduleSource.portalCourse) {
           return true;
         }
         return item.date.isBefore(weekMonday) || item.date.isAfter(weekEnd);
       }).toList();
 
-      final mergedItems = [...retained, ...result.courses];
+      final mergedItems = [...retained, ...result.courses, ...?syncedExamItems];
       final currentWeek =
           result.weeks
               .cast<TeachingWeekInfo?>()
@@ -311,7 +363,8 @@ class ScheduleController extends Notifier<ScheduleState> {
           .log(
             'Schedule',
             'Synced week ${result.weekNumber} (${result.semester}): '
-                '${result.courses.length} courses, ${result.periods.length} periods',
+                '${result.courses.length} courses, ${result.periods.length} periods'
+                '${syncedExamItems != null ? ', ${syncedExamItems.length} exams' : ''}',
           );
       return true;
     } on CasException catch (exc) {
@@ -325,6 +378,40 @@ class ScheduleController extends Notifier<ScheduleState> {
       }
       return false;
     }
+  }
+
+  Future<List<JwExamItem>?> _tryFetchSemesterExams(String semester) async {
+    final term =
+        JwAcademicTerm.tryParseSemesterLabel(semester) ??
+        JwAcademicTerm.defaultForDate(DateTime.now());
+    try {
+      return await ref
+          .read(jwSessionProvider.notifier)
+          .runWithSession(
+            (session, client) => client.fetchExams(session, term: term),
+          );
+    } catch (exc) {
+      if (ref.mounted) {
+        ref
+            .read(debugProvider.notifier)
+            .log(
+              'Schedule',
+              'Skipped exam sync for ${term.displayLabel}: $exc',
+            );
+      }
+      return null;
+    }
+  }
+
+  static List<ScheduleItem> _dedupeExamScheduleItems(List<JwExamItem> exams) {
+    final byId = <String, ScheduleItem>{};
+    for (final exam in exams) {
+      final item = exam.toScheduleItem();
+      if (item != null) {
+        byId[item.id] = item;
+      }
+    }
+    return byId.values.toList();
   }
 
   Future<PortalTimetableSyncResult> _fetchWeekWithRetry({

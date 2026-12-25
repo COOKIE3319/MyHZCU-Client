@@ -35,16 +35,20 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     if (_initialSyncAttempted || !mounted) {
       return;
     }
-    _initialSyncAttempted = true;
     final auth = ref.read(casAuthProvider);
+    if (!auth.isBound) {
+      return;
+    }
+    _initialSyncAttempted = true;
     final schedule = ref.read(scheduleProvider);
+    final notifier = ref.read(scheduleProvider.notifier);
     final hasPortalCourses = schedule.items.any(
       (item) => item.source == ScheduleSource.portalCourse,
     );
-    if (auth.isBound &&
-        (!hasPortalCourses || schedule.weeks.isEmpty) &&
-        !schedule.isSyncing) {
-      ref.read(scheduleProvider.notifier).syncFromPortal();
+    if ((!hasPortalCourses || schedule.weeks.isEmpty) && !schedule.isSyncing) {
+      notifier.syncFromPortal();
+    } else if (!notifier.hasSyncedExamsThisSession && !schedule.isSyncing) {
+      notifier.syncExamsOnly();
     }
   }
 
@@ -145,6 +149,11 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<CasAuthState>(casAuthProvider, (previous, next) {
+      if (!(previous?.isBound ?? false) && next.isBound) {
+        _maybeSyncInitialWeek();
+      }
+    });
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final state = ref.watch(scheduleProvider);

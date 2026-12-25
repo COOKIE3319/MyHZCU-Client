@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/auth/cas_login_page.dart';
+import '../features/academic/course_selection_page.dart';
+import '../features/academic/exams_page.dart';
+import '../features/academic/grades_page.dart';
 import '../features/course_leave/course_leave_page.dart';
 import '../features/dorm_lock/dorm_lock_page.dart';
 import '../features/schedule/schedule_models.dart';
@@ -34,6 +37,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'schedule',
                 name: scheduleRoute,
                 builder: (context, state) => const SchedulePage(),
+              ),
+              GoRoute(
+                path: 'exams',
+                name: examsRoute,
+                builder: (context, state) => const ExamsPage(),
+              ),
+              GoRoute(
+                path: 'grades',
+                name: gradesRoute,
+                builder: (context, state) => const GradesPage(),
+              ),
+              GoRoute(
+                path: 'course-selection',
+                name: courseSelectionRoute,
+                builder: (context, state) => const CourseSelectionPage(),
               ),
               GoRoute(
                 path: 'guide',
