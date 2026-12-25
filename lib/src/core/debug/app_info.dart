@@ -1,6 +1,6 @@
 /// Build metadata surfaced in Settings → 关于 and the Developer Mode overlay.
-const appVersion = '0.5.1';
-const appBuildNumber = '5';
+const appVersion = '0.5.4';
+const appBuildNumber = '6';
 const appVersionDisplay = '$appVersion+$appBuildNumber';
 const appBuildDate = String.fromEnvironment(
   'BUILD_DATE',
