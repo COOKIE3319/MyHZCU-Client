@@ -33,6 +33,7 @@ class _CourseLeaveFormPageState extends ConsumerState<CourseLeaveFormPage> {
   static const _cultureNatureCode = 'S200006';
 
   final _reasonController = TextEditingController();
+  final _reasonFocusNode = FocusNode();
   late DateTime _beginTime;
   late DateTime _endTime;
   String _selectedNatureCode = _cultureNatureCode;
@@ -88,7 +89,13 @@ class _CourseLeaveFormPageState extends ConsumerState<CourseLeaveFormPage> {
   @override
   void dispose() {
     _reasonController.dispose();
+    _reasonFocusNode.dispose();
     super.dispose();
+  }
+
+  void _dismissKeyboard() {
+    _reasonFocusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   DateTime _dateWithMinute(DateTime date, int minuteOfDay) {
@@ -181,6 +188,7 @@ class _CourseLeaveFormPageState extends ConsumerState<CourseLeaveFormPage> {
       raw.replaceAll(RegExp(r'\s+'), '').toLowerCase();
 
   Future<void> _pickDateTime({required bool isStart}) async {
+    _dismissKeyboard();
     final state = ref.read(courseLeaveProvider);
     final current = isStart ? _beginTime : _endTime;
     final now = DateTime.now();
@@ -227,6 +235,7 @@ class _CourseLeaveFormPageState extends ConsumerState<CourseLeaveFormPage> {
   }
 
   Future<void> _openCoursePicker() async {
+    _dismissKeyboard();
     final result = await showModalBottomSheet<List<LeaveCourseOption>>(
       context: context,
       showDragHandle: true,
@@ -248,6 +257,7 @@ class _CourseLeaveFormPageState extends ConsumerState<CourseLeaveFormPage> {
   }
 
   Future<void> _openLeaveTypePicker(List<String> leaveTypes) async {
+    _dismissKeyboard();
     final picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -299,6 +309,7 @@ class _CourseLeaveFormPageState extends ConsumerState<CourseLeaveFormPage> {
   }
 
   Future<void> _pickVoucher() async {
+    _dismissKeyboard();
     final source = await showModalBottomSheet<LeaveImageSource>(
       context: context,
       showDragHandle: true,
@@ -341,6 +352,7 @@ class _CourseLeaveFormPageState extends ConsumerState<CourseLeaveFormPage> {
   }
 
   Future<void> _submit() async {
+    _dismissKeyboard();
     final state = ref.read(courseLeaveProvider);
     if (_selectedCourses.isEmpty) {
       _showSnack('请先选择请假课程');
@@ -534,243 +546,257 @@ class _CourseLeaveFormPageState extends ConsumerState<CourseLeaveFormPage> {
           ),
         ),
       ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                spaceMedium,
-                spaceSmall,
-                spaceMedium,
-                spaceLarge,
-              ),
-              children: [
-                if (state.isLoadingMetadata)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: LinearProgressIndicator(minHeight: 2),
-                  ),
-                _SectionCard(
-                  title: '请假课程',
-                  trailing: TextButton.icon(
-                    onPressed: _openCoursePicker,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(_selectedCourses.isEmpty ? '选择课程' : '修改'),
-                  ),
-                  child: _selectedCourses.isEmpty
-                      ? null
-                      : Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final course in _selectedCourses)
-                              InputChip(
-                                label: Text(course.displayLabel),
-                                onDeleted: () {
-                                  setState(() {
-                                    _userEditedCourses = true;
-                                    _selectedCourses.remove(course);
-                                  });
-                                },
-                              ),
-                          ],
-                        ),
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: _dismissKeyboard,
+        child: SafeArea(
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(
+                  spaceMedium,
+                  spaceSmall,
+                  spaceMedium,
+                  spaceLarge,
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-                  child: Text(
-                    '也可在日程表点击课程详情快速请假。',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                children: [
+                  if (state.isLoadingMetadata)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 10),
+                      child: LinearProgressIndicator(minHeight: 2),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _SectionCard(
-                  title: '请假时间',
-                  trailing: _isSameDay(_beginTime, _endTime)
-                      ? Text(
-                          _sameDayRangeText(),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w600,
+                  _SectionCard(
+                    title: '请假课程',
+                    trailing: TextButton.icon(
+                      onPressed: _openCoursePicker,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(_selectedCourses.isEmpty ? '选择课程' : '修改'),
+                    ),
+                    child: _selectedCourses.isEmpty
+                        ? null
+                        : Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final course in _selectedCourses)
+                                InputChip(
+                                  label: Text(course.displayLabel),
+                                  onDeleted: () {
+                                    setState(() {
+                                      _userEditedCourses = true;
+                                      _selectedCourses.remove(course);
+                                    });
+                                  },
+                                ),
+                            ],
                           ),
-                        )
-                      : null,
-                  child: Column(
-                    children: [
-                      _TimeRow(
-                        label: '开始时间',
-                        value: formatLeaveDateTime(_beginTime),
-                        onTap: () => _pickDateTime(isStart: true),
-                      ),
-                      const Divider(height: 1),
-                      _TimeRow(
-                        label: '结束时间',
-                        value: formatLeaveDateTime(_endTime),
-                        onTap: () => _pickDateTime(isStart: false),
-                      ),
-                    ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                Card.outlined(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  color: colors.surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(
-                      color: colors.outlineVariant.withValues(alpha: 0.6),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                    child: Text(
+                      '也可在日程表点击课程详情快速请假。',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                  child: InkWell(
-                    onTap: () => _openLeaveTypePicker(state.leaveTypes),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          Text(
-                            '请假类型',
-                            style: theme.textTheme.titleSmall?.copyWith(
+                  const SizedBox(height: 12),
+                  _SectionCard(
+                    title: '请假时间',
+                    trailing: _isSameDay(_beginTime, _endTime)
+                        ? Text(
+                            _sameDayRangeText(),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.primary,
                               fontWeight: FontWeight.w600,
                             ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            _selectedLeaveType.isNotEmpty
-                                ? _selectedLeaveType
-                                : '请选择',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: _selectedLeaveType.isNotEmpty
-                                  ? colors.onSurface
-                                  : colors.onSurfaceVariant,
-                              fontWeight: FontWeight.w500,
+                          )
+                        : null,
+                    child: Column(
+                      children: [
+                        _TimeRow(
+                          label: '开始时间',
+                          value: formatLeaveDateTime(_beginTime),
+                          onTap: () => _pickDateTime(isStart: true),
+                        ),
+                        const Divider(height: 1),
+                        _TimeRow(
+                          label: '结束时间',
+                          value: formatLeaveDateTime(_endTime),
+                          onTap: () => _pickDateTime(isStart: false),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card.outlined(
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    color: colors.surfaceContainerLow,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: InkWell(
+                      onTap: () => _openLeaveTypePicker(state.leaveTypes),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              '请假类型',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 18,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ],
+                            const Spacer(),
+                            Text(
+                              _selectedLeaveType.isNotEmpty
+                                  ? _selectedLeaveType
+                                  : '请选择',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: _selectedLeaveType.isNotEmpty
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 18,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                _SectionCard(
-                  title: '请假原因',
-                  child: TextField(
-                    controller: _reasonController,
-                    maxLines: 3,
-                    minLines: 2,
-                    decoration: const InputDecoration(
-                      hintText: '请输入请假原因',
-                      border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  _SectionCard(
+                    title: '请假原因',
+                    child: TextField(
+                      controller: _reasonController,
+                      focusNode: _reasonFocusNode,
+                      maxLines: 3,
+                      minLines: 2,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _dismissKeyboard(),
+                      onTapOutside: (_) => _dismissKeyboard(),
+                      decoration: const InputDecoration(
+                        hintText: '请输入请假原因',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                _SectionCard(
-                  title: '请假凭证',
-                  child: _voucher == null
-                      ? InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: _pickVoucher,
-                          child: Container(
-                            height: 108,
-                            decoration: BoxDecoration(
-                              color: colors.surfaceContainerHigh.withValues(
-                                alpha: 0.5,
+                  const SizedBox(height: 12),
+                  _SectionCard(
+                    title: '请假凭证',
+                    child: _voucher == null
+                        ? InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _pickVoucher,
+                            child: Container(
+                              height: 108,
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerHigh.withValues(
+                                  alpha: 0.5,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: colors.outlineVariant,
+                                ),
                               ),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: colors.outlineVariant),
-                            ),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.add_photo_alternate_outlined,
-                                    size: 30,
-                                    color: colors.primary,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '上传请假凭证',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: colors.onSurfaceVariant,
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.add_photo_alternate_outlined,
+                                      size: 30,
+                                      color: colors.primary,
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.memory(
-                                _voucher!.bytes,
-                                width: 92,
-                                height: 92,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Container(
-                                  width: 92,
-                                  height: 92,
-                                  color: colors.surfaceContainerHigh,
-                                  alignment: Alignment.center,
-                                  child: Icon(
-                                    Icons.image_outlined,
-                                    color: colors.onSurfaceVariant,
-                                  ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '上传请假凭证',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _voucher!.filename,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w500,
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.memory(
+                                  _voucher!.bytes,
+                                  width: 92,
+                                  height: 92,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    width: 92,
+                                    height: 92,
+                                    color: colors.surfaceContainerHigh,
+                                    alignment: Alignment.center,
+                                    child: Icon(
+                                      Icons.image_outlined,
+                                      color: colors.onSurfaceVariant,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
-                                  Wrap(
-                                    spacing: 8,
-                                    children: [
-                                      OutlinedButton(
-                                        onPressed: _pickVoucher,
-                                        child: const Text('更换'),
-                                      ),
-                                      TextButton(
-                                        onPressed: () =>
-                                            setState(() => _voucher = null),
-                                        child: const Text('移除'),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                ),
-              ],
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _voucher!.filename,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      children: [
+                                        OutlinedButton(
+                                          onPressed: _pickVoucher,
+                                          child: const Text('更换'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              setState(() => _voucher = null),
+                                          child: const Text('移除'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

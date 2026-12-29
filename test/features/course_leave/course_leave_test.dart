@@ -513,9 +513,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('事假'), findsOneWidget);
 
-      // Enter reason and pick voucher image.
+      // Enter reason, verify keyboard dismisses on Done / tapping outside, then pick voucher.
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '身体不适需要就医');
       await tester.pumpAndSettle();
+      final textField = tester.widget<TextField>(find.byType(TextField));
+      expect(textField.textInputAction, TextInputAction.done);
+      expect(textField.focusNode?.hasFocus, isTrue);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(textField.focusNode?.hasFocus, isFalse);
+
+      // Re-focus and tap outside to verify tap-outside dismissal too.
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(textField.focusNode?.hasFocus, isTrue);
+      await tester.tap(find.text('请假原因'));
+      await tester.pumpAndSettle();
+      expect(textField.focusNode?.hasFocus, isFalse);
 
       await tester.drag(find.byType(ListView), const Offset(0, -320));
       await tester.pumpAndSettle();
